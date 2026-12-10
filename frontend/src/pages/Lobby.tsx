@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAccount, useChainId } from "wagmi";
-import { addressesFor, chainLabel } from "../lib/network";
+import { addressesFor, BRONZE_MAX_RATING, BRONZE_PLATFORM_WHOLE, BRONZE_WINNER_WHOLE, chainLabel, STAKED_TIERS_ENABLED } from "../lib/network";
 import { Button, DeploymentBanner, PageHeader, Panel, TxStatus } from "../components/ui";
 import { useGameActions } from "../hooks/useGameActions";
 
@@ -11,6 +11,8 @@ export default function Lobby() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [ranked, setRanked] = useState(params.get("mode") === "ranked");
+  const [staked, setStaked] = useState(false);
+  const [approved, setApproved] = useState(false);
   const [joinId, setJoinId] = useState("");
   const [createdId, setCreatedId] = useState<bigint | null>(null);
   const [copied, setCopied] = useState(false);
@@ -18,6 +20,11 @@ export default function Lobby() {
   const game = addressesFor(chainId).game;
 
   const create = async () => {
+    if (staked) {
+      const res = await actions.createStakedMatch();
+      if (res && res.matchId > 0n) setCreatedId(res.matchId);
+      return;
+    }
     const res = await actions.createMatch(ranked);
     if (res && res.matchId > 0n) {
       setCreatedId(res.matchId);
@@ -44,9 +51,37 @@ export default function Lobby() {
                 </button>
               ))}
             </div>
-            <Button disabled={!isConnected || !game} onClick={create} className="w-full">
-              {actions.phase === "wallet" || actions.phase === "submitting" ? "Waiting for wallet…" : `Create ${ranked ? "ranked" : "practice"} match`}
+            <Button disabled={!isConnected || !game || (staked && !approved)} onClick={create} className="w-full">
+              {actions.phase === "wallet" || actions.phase === "submitting" ? "Waiting for wallet…" : staked ? "Create Bronze staked match" : `Create ${ranked ? "ranked" : "practice"} match`}
             </Button>
+            {STAKED_TIERS_ENABLED && (
+              <div className="rounded-xl border border-stone-light/25 bg-deep p-4">
+                <button
+                  type="button"
+                  onClick={() => setStaked((v) => !v)}
+                  aria-pressed={staked}
+                  className={`w-full rounded-xl border p-4 text-left transition ${staked ? "border-egyptian-bright bg-egyptian/10" : "border-stone-light/25 hover:border-egyptian-bright/50"}`}
+                >
+                  <span className="block font-semibold">Bronze — staked · 3 cUSDT entry</span>
+                  <span className="mt-1 block text-xs text-muted">
+                    Winner {BRONZE_WINNER_WHOLE} cUSDT (80%) · Platform {BRONZE_PLATFORM_WHOLE} cUSDT (20%) ·
+                    Pot 6 cUSDT · Draw refunds both entries · Rating under {BRONZE_MAX_RATING}
+                  </span>
+                </button>
+                {staked && (
+                  <div className="mt-3 space-y-2 text-sm">
+                    <p className="text-muted">
+                      Step 1: approve the game contract to hold your entry (once, ERC-7984 operator).
+                      Step 2: create the match — your 3 cUSDT entry is encrypted and pulled into escrow.
+                    </p>
+                    <Button variant="secondary" disabled={!isConnected || !game || approved} onClick={async () => { const h = await actions.approveGameOperator(); if (h) setApproved(true); }} className="w-full">
+                      {approved ? "Game approved ✓" : "Approve game to hold your entry"}
+                    </Button>
+                    {!approved && <p className="text-xs text-muted">Approve first, then create the match above.</p>}
+                  </div>
+                )}
+              </div>
+            )}
             {!isConnected && <p className="text-sm text-muted">Connect your wallet to create a match.</p>}
             {!game && <p className="text-sm text-muted">Disabled on {chainLabel(chainId)} — no game contract is deployed here yet.</p>}
             <TxStatus phase={actions.phase} error={actions.error} />

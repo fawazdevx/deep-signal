@@ -12,6 +12,22 @@ import type { Address } from "../types/game";
 export const SEPOLIA_CHAIN_ID = 11155111;
 export const LOCAL_CHAIN_ID = 31337;
 
+/** Staked tiers (Bronze only) — FEATURE FLAG, OFF by default.
+ *  Keep false until a full live staked match (create → both pay → play →
+ *  winner paid 80%) has been tested on Sepolia. Flipping this to true only
+ *  reveals the tier UI; the contracts enforce the rules either way. */
+export const STAKED_TIERS_ENABLED = false;
+
+/** Bronze tier (the only tier). Entry 3 whole cUSDT per player, pot 6.
+ *  Winner 80% (4.8), platform 20% (1.2). Draw refunds both entries in
+ *  full. Bronze requires effective rating < 1200. */
+export const BRONZE_TIER_ID = 0;
+export const BRONZE_ENTRY_WHOLE = 3;
+export const BRONZE_POT_WHOLE = 6;
+export const BRONZE_WINNER_WHOLE = 4.8;
+export const BRONZE_PLATFORM_WHOLE = 1.2;
+export const BRONZE_MAX_RATING = 1200;
+
 /** First block with DEEP SIGNAL contracts, per chain. Public Sepolia RPCs
  *  reject getLogs from block 0, so every log query must start here, not 0n.
  *  Sepolia: deployment block 12310683 (2026-12-10). Local Anvil: 0. */

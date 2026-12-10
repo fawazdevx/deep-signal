@@ -5,7 +5,13 @@ import type { Abi } from "viem";
 export const GAME_ABI: Abi = [
   {
     "type": "constructor",
-    "inputs": [],
+    "inputs": [
+      {
+        "name": "token_",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
     "stateMutability": "nonpayable"
   },
   {
@@ -24,6 +30,45 @@ export const GAME_ABI: Abi = [
   {
     "type": "function",
     "name": "BOARD_DIM",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint8",
+        "internalType": "uint8"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "BRONZE_ENTRY_WHOLE",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "BRONZE_MAX_RATING",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "BRONZE_TIER",
     "inputs": [],
     "outputs": [
       {
@@ -75,6 +120,19 @@ export const GAME_ABI: Abi = [
   },
   {
     "type": "function",
+    "name": "PLATFORM_BPS",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "SHIPS_PER_PLAYER",
     "inputs": [],
     "outputs": [
@@ -108,6 +166,19 @@ export const GAME_ABI: Abi = [
         "name": "",
         "type": "uint32",
         "internalType": "uint32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "WINNER_BPS",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
@@ -184,7 +255,33 @@ export const GAME_ABI: Abi = [
   },
   {
     "type": "function",
+    "name": "bronzeEntryBaseUnits",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "cancelMatch",
+    "inputs": [
+      {
+        "name": "matchId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "claimStakedPayout",
     "inputs": [
       {
         "name": "matchId",
@@ -216,6 +313,35 @@ export const GAME_ABI: Abi = [
         "name": "ranked",
         "type": "bool",
         "internalType": "bool"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "matchId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "createStakedMatch",
+    "inputs": [
+      {
+        "name": "tier",
+        "type": "uint8",
+        "internalType": "uint8"
+      },
+      {
+        "name": "encryptedEntry",
+        "type": "bytes32",
+        "internalType": "externalEuint64"
+      },
+      {
+        "name": "inputProof",
+        "type": "bytes",
+        "internalType": "bytes"
       }
     ],
     "outputs": [
@@ -262,6 +388,25 @@ export const GAME_ABI: Abi = [
     ],
     "outputs": [],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "entryBaseUnitsFor",
+    "inputs": [
+      {
+        "name": "tier",
+        "type": "uint8",
+        "internalType": "uint8"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -598,6 +743,119 @@ export const GAME_ABI: Abi = [
   },
   {
     "type": "function",
+    "name": "getStakedInfo",
+    "inputs": [
+      {
+        "name": "matchId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "staked",
+        "type": "bool",
+        "internalType": "bool"
+      },
+      {
+        "name": "tier",
+        "type": "uint8",
+        "internalType": "uint8"
+      },
+      {
+        "name": "entryBaseUnits",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "entryPaid",
+        "type": "bool[2]",
+        "internalType": "bool[2]"
+      },
+      {
+        "name": "stakeSettled",
+        "type": "bool",
+        "internalType": "bool"
+      },
+      {
+        "name": "stakePayoutPending",
+        "type": "bool",
+        "internalType": "bool"
+      },
+      {
+        "name": "stakePayee0",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "stakeAmount0",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "stakePaid0",
+        "type": "bool",
+        "internalType": "bool"
+      },
+      {
+        "name": "stakePayee1",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "stakeAmount1",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "stakePaid1",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getStakedSummary",
+    "inputs": [
+      {
+        "name": "matchId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "staked",
+        "type": "bool",
+        "internalType": "bool"
+      },
+      {
+        "name": "tier",
+        "type": "uint8",
+        "internalType": "uint8"
+      },
+      {
+        "name": "entryBaseUnits",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "stakeSettled",
+        "type": "bool",
+        "internalType": "bool"
+      },
+      {
+        "name": "stakePayoutPending",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "getStarterHandle",
     "inputs": [
       {
@@ -678,6 +936,29 @@ export const GAME_ABI: Abi = [
   },
   {
     "type": "function",
+    "name": "joinStakedMatch",
+    "inputs": [
+      {
+        "name": "matchId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "encryptedEntry",
+        "type": "bytes32",
+        "internalType": "externalEuint64"
+      },
+      {
+        "name": "inputProof",
+        "type": "bytes",
+        "internalType": "bytes"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "owner",
     "inputs": [],
     "outputs": [
@@ -714,6 +995,19 @@ export const GAME_ABI: Abi = [
         "name": "handle",
         "type": "bytes32",
         "internalType": "bytes32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "platform",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "stateMutability": "view"
@@ -827,12 +1121,38 @@ export const GAME_ABI: Abi = [
   },
   {
     "type": "function",
+    "name": "setPlatformAddress",
+    "inputs": [
+      {
+        "name": "platform_",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "setSameOpponentCooldown",
     "inputs": [
       {
         "name": "cooldown",
         "type": "uint256",
         "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "setToken",
+    "inputs": [
+      {
+        "name": "token_",
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "outputs": [],
@@ -858,6 +1178,43 @@ export const GAME_ABI: Abi = [
         "name": "",
         "type": "uint8",
         "internalType": "uint8"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "stakedEntryPaid",
+    "inputs": [
+      {
+        "name": "matchId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "playerIdx",
+        "type": "uint8",
+        "internalType": "uint8"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "token",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "contract IERC7984"
       }
     ],
     "stateMutability": "view"
@@ -1228,6 +1585,19 @@ export const GAME_ABI: Abi = [
   },
   {
     "type": "event",
+    "name": "PlatformUpdated",
+    "inputs": [
+      {
+        "name": "platform",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "PublicDecryptionVerified",
     "inputs": [
       {
@@ -1291,6 +1661,131 @@ export const GAME_ABI: Abi = [
   },
   {
     "type": "event",
+    "name": "StakedEntryPaid",
+    "inputs": [
+      {
+        "name": "matchId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "player",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "entryBaseUnits",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "StakedMatchCreated",
+    "inputs": [
+      {
+        "name": "matchId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "creator",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "tier",
+        "type": "uint8",
+        "indexed": false,
+        "internalType": "uint8"
+      },
+      {
+        "name": "entryBaseUnits",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "StakedPayout",
+    "inputs": [
+      {
+        "name": "matchId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "payee",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "amountBaseUnits",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "platformShare",
+        "type": "bool",
+        "indexed": false,
+        "internalType": "bool"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "StakedPayoutFailed",
+    "inputs": [
+      {
+        "name": "matchId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "payee",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "amountBaseUnits",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "StakedPayoutSettled",
+    "inputs": [
+      {
+        "name": "matchId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "StarterDrawRequested",
     "inputs": [
       {
@@ -1304,6 +1799,19 @@ export const GAME_ABI: Abi = [
         "type": "bytes32",
         "indexed": false,
         "internalType": "bytes32"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "TokenUpdated",
+    "inputs": [
+      {
+        "name": "token",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
       }
     ],
     "anonymous": false
@@ -1351,12 +1859,55 @@ export const GAME_ABI: Abi = [
   },
   {
     "type": "error",
+    "name": "AmountOverflow",
+    "inputs": [
+      {
+        "name": "amount",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
     "name": "AttackPending",
     "inputs": [
       {
         "name": "matchId",
         "type": "uint256",
         "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "EntryAlreadyPaid",
+    "inputs": [
+      {
+        "name": "matchId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "player",
+        "type": "address",
+        "internalType": "address"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "EntryNotPaid",
+    "inputs": [
+      {
+        "name": "matchId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "player",
+        "type": "address",
+        "internalType": "address"
       }
     ]
   },
@@ -1455,6 +2006,17 @@ export const GAME_ABI: Abi = [
   },
   {
     "type": "error",
+    "name": "InvalidTier",
+    "inputs": [
+      {
+        "name": "tier",
+        "type": "uint8",
+        "internalType": "uint8"
+      }
+    ]
+  },
+  {
+    "type": "error",
     "name": "MatchAlreadyCancelled",
     "inputs": [
       {
@@ -1488,6 +2050,17 @@ export const GAME_ABI: Abi = [
   },
   {
     "type": "error",
+    "name": "MatchAlreadyStaked",
+    "inputs": [
+      {
+        "name": "matchId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
     "name": "MatchAlreadyStarted",
     "inputs": [
       {
@@ -1511,6 +2084,17 @@ export const GAME_ABI: Abi = [
   {
     "type": "error",
     "name": "MatchNotJoinable",
+    "inputs": [
+      {
+        "name": "matchId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "MatchNotStaked",
     "inputs": [
       {
         "name": "matchId",
@@ -1555,6 +2139,17 @@ export const GAME_ABI: Abi = [
   {
     "type": "error",
     "name": "NoSonarCharges",
+    "inputs": [
+      {
+        "name": "matchId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "NoStakedPayoutPending",
     "inputs": [
       {
         "name": "matchId",
@@ -1653,6 +2248,32 @@ export const GAME_ABI: Abi = [
         "internalType": "address"
       }
     ]
+  },
+  {
+    "type": "error",
+    "name": "TierNotEligible",
+    "inputs": [
+      {
+        "name": "player",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "rating",
+        "type": "uint32",
+        "internalType": "uint32"
+      },
+      {
+        "name": "maxRating",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "TokenNotSet",
+    "inputs": []
   },
   {
     "type": "error",

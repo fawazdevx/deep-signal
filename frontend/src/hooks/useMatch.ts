@@ -39,6 +39,14 @@ function toMatchState(raw: readonly unknown[] | undefined, matchId: bigint): Mat
   };
 }
 
+export interface StakedInfo {
+  staked: boolean;
+  tier: number;
+  entryBaseUnits: bigint;
+  stakeSettled: boolean;
+  stakePayoutPending: boolean;
+}
+
 export interface MatchData {
   match: MatchState | null;
   myIndex: number | null;
@@ -51,6 +59,7 @@ export interface MatchData {
   fleetValidationPending: [boolean, boolean];
   starterHandle: string | null;
   pendingKind: PendingKind;
+  stakedInfo: StakedInfo | null;
   loading: boolean;
   refetch: () => void;
 }
@@ -128,6 +137,26 @@ export function useMatch(matchId: bigint | null): MatchData {
     starterHandle !== null &&
     starterHandle !== "0x0000000000000000000000000000000000000000000000000000000000000000";
 
+  const stakedQuery = useReadContract({
+    address: game ?? undefined,
+    abi: GAME_ABI,
+    functionName: "getStakedSummary",
+    args: [id],
+    query: { enabled, refetchInterval: 4000 },
+  });
+
+  const stakedInfo = useMemo(() => {
+    const raw = stakedQuery.data as readonly [boolean, number, bigint, boolean, boolean] | undefined;
+    if (!raw) return null;
+    return {
+      staked: raw[0],
+      tier: Number(raw[1]),
+      entryBaseUnits: raw[2] as bigint,
+      stakeSettled: raw[3],
+      stakePayoutPending: raw[4],
+    } satisfies StakedInfo;
+  }, [stakedQuery.data]);
+
   const pendingKind: PendingKind = attackPending
     ? "attack"
     : starterPending
@@ -148,6 +177,7 @@ export function useMatch(matchId: bigint | null): MatchData {
     fleetValidationPending: [Boolean(fvp0.data), Boolean(fvp1.data)],
     starterHandle: starterPending ? starterHandle : null,
     pendingKind,
+    stakedInfo,
     loading: matchQuery.isLoading,
     refetch: () => {
       void matchQuery.refetch();

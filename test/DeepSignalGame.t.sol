@@ -4,17 +4,29 @@ pragma solidity ^0.8.27;
 import {FhevmTest} from "forge-fhevm/FhevmTest.sol";
 import {Vm} from "forge-std/Vm.sol";
 import {DeepSignalGame} from "../src/DeepSignalGame.sol";
-import {ebool, euint8, externalEuint8} from "encrypted-types/EncryptedTypes.sol";
+import {IERC20} from "@openzeppelin-contracts/token/ERC20/IERC20.sol";
+import {IERC7984ERC20Wrapper} from "@openzeppelin/confidential-contracts/interfaces/IERC7984ERC20Wrapper.sol";
+import {ERC7984ERC20WrapperMock} from "@openzeppelin/confidential-contracts/mocks/token/ERC7984ERC20WrapperMock.sol";
+import {ERC20Mock} from "@openzeppelin/confidential-contracts/mocks/token/ERC20Mock.sol";
+import {ebool, euint8, euint64, externalEuint64, externalEuint8} from "encrypted-types/EncryptedTypes.sol";
 
 contract DeepSignalGameTest is FhevmTest {
     DeepSignalGame internal game;
+    ERC7984ERC20WrapperMock internal token;
+    ERC20Mock internal underlying;
 
     uint256 internal constant ALICE_PK = 0xA11CE;
     uint256 internal constant BOB_PK = 0xB0B;
     uint256 internal constant CAROL_PK = 0xCA901;
+    uint256 internal constant PLATFORM_PK = 0x51A7;
     address internal alice;
     address internal bob;
     address internal carol;
+    address internal platformAddr;
+
+    // Bronze entry: 3 whole cUSDT = 3_000_000 base units at 6 decimals.
+    uint256 internal constant ENTRY_BASE = 3_000_000;
+    uint256 internal constant FUND = 10_000_000;
 
     // Alice fleet [0, 1, 2] (row 0), Bob fleet [20, 21, 22] (row 4).
     uint8[3] internal aliceFleet = [0, 1, 2];
@@ -23,7 +35,11 @@ contract DeepSignalGameTest is FhevmTest {
     function setUp() public override {
         super.setUp();
         disableHCUDepthLimit();
-        game = new DeepSignalGame();
+        underlying = new ERC20Mock("USDTMock", "USDT", 6);
+        token = new ERC7984ERC20WrapperMock(IERC20(address(underlying)), "cUSDTMock", "cUSDT", "");
+        game = new DeepSignalGame(address(token));
+        platformAddr = vm.addr(PLATFORM_PK);
+        game.setPlatformAddress(platformAddr);
         alice = vm.addr(ALICE_PK);
         bob = vm.addr(BOB_PK);
         carol = vm.addr(CAROL_PK);
@@ -74,6 +90,85 @@ contract DeepSignalGameTest is FhevmTest {
     function _startMatch(bool ranked) internal returns (uint256 matchId, uint8 starter) {
         matchId = _setupDeployedMatch(ranked);
         starter = _finalizeStarter(matchId);
+    }
+
+    // ------------------------------------------------------------------------
+    // Staked (Bronze) helpers
+    // ------------------------------------------------------------------------
+    /// @dev Give a player confidential cUSDT and approve the game as operator.
+    function _fundPlayer(address player, uint256 amount) internal {
+        dealConfidential(IERC7984ERC20Wrapper(address(token)), player, amount);
+        vm.prank(player);
+        token.setOperator(address(game), type(uint48).max);
+    }
+
+    /// @dev Fresh encrypted entry input: user = game contract (the caller of
+    ///      the token), target = token contract — same binding as fundFromSponsor.
+    function _entryInput() internal returns (externalEuint64 enc, bytes memory proof) {
+        (enc, proof) = encryptUint64(uint64(ENTRY_BASE), address(game), address(token));
+    }
+
+    function _createStaked() internal returns (uint256 matchId) {
+        (externalEuint64 enc, bytes memory proof) = _entryInput();
+        vm.prank(alice);
+        matchId = game.createStakedMatch(0, enc, proof);
+    }
+
+    function _joinStaked(uint256 matchId, address player) internal {
+        (externalEuint64 enc, bytes memory proof) = _entryInput();
+        vm.prank(player);
+        game.joinStakedMatch(matchId, enc, proof);
+    }
+
+    function _balance(address user, uint256 pk) internal returns (uint256) {
+        euint64 bal = token.confidentialBalanceOf(user);
+        bytes memory sig = signUserDecrypt(pk, address(token));
+        return userDecrypt(euint64.unwrap(bal), user, address(token), sig);
+    }
+
+    /// @dev Funded + joined + fleets deployed + validated staked match.
+    function _setupStakedMatch() internal returns (uint256 matchId) {
+        _fundPlayer(alice, FUND);
+        _fundPlayer(bob, FUND);
+        matchId = _createStaked();
+        _joinStaked(matchId, bob);
+        _deployFleet(matchId, alice, aliceFleet);
+        _deployFleet(matchId, bob, bobFleet);
+        _finalizeValidation(matchId, alice, 0);
+        _finalizeValidation(matchId, bob, 1);
+    }
+
+    function _startStakedMatch() internal returns (uint256 matchId, uint8 starter) {
+        matchId = _setupStakedMatch();
+        starter = _finalizeStarter(matchId);
+    }
+
+    /// @dev Play a staked match to a win for the starter (defender misses).
+    function _playStakedToWin() internal returns (uint256 matchId, address winner) {
+        uint8 starter;
+        (matchId, starter) = _startStakedMatch();
+        winner = _finishWin(matchId, starter);
+    }
+
+    /// @dev From a started match, the starter lands 3 hits; the defender
+    ///      misses between turns. Returns the winner (the starter).
+    function _finishWin(uint256 matchId, uint8 starter) internal returns (address winner) {
+        uint8[3] memory missCoords = [12, 13, 14];
+        uint8 missIdx = 0;
+        for (uint8 round = 0; round < 3; round++) {
+            address attacker = _turnPlayer(matchId);
+            uint8[3] memory enemyFleet = attacker == alice ? bobFleet : aliceFleet;
+            bool hit = _attackAndReveal(matchId, attacker, enemyFleet[round]);
+            assertTrue(hit);
+            (,,,,, bool finished, address w,,,,,) = game.getMatch(matchId);
+            if (finished) {
+                winner = w;
+                break;
+            }
+            bool miss = _attackAndReveal(matchId, _turnPlayer(matchId), missCoords[missIdx++]);
+            assertFalse(miss);
+        }
+        assertEq(winner, starter == 0 ? alice : bob);
     }
 
     function _turnPlayer(uint256 matchId) internal view returns (address) {
@@ -692,5 +787,193 @@ contract DeepSignalGameTest is FhevmTest {
         vm.prank(attacker);
         vm.expectRevert(abi.encodeWithSelector(DeepSignalGame.AlreadyAttacked.selector, matchId, 12));
         game.attack(matchId, 12);
+    }
+
+    // ------------------------------------------------------------------------
+    // Staked tiers — Bronze only (docs/staked-tiers.md)
+    // ------------------------------------------------------------------------
+    function test_stakedCreateJoinCollectsEntries() public {
+        _fundPlayer(alice, FUND);
+        _fundPlayer(bob, FUND);
+        uint256 matchId = _createStaked();
+        (bool staked, uint8 tier, uint256 entry,,) = game.getStakedSummary(matchId);
+        assertTrue(staked);
+        assertEq(tier, 0);
+        assertEq(entry, ENTRY_BASE);
+        assertTrue(game.stakedEntryPaid(matchId, 0));
+        assertFalse(game.stakedEntryPaid(matchId, 1));
+        assertEq(_balance(alice, ALICE_PK), FUND - ENTRY_BASE); // entry in escrow
+        _joinStaked(matchId, bob);
+        assertTrue(game.stakedEntryPaid(matchId, 1));
+        assertEq(_balance(bob, BOB_PK), FUND - ENTRY_BASE);
+        assertEq(game.bronzeEntryBaseUnits(), ENTRY_BASE);
+    }
+
+    function test_stakedWinPayout80_20() public {
+        (uint256 matchId, address winner) = _playStakedToWin();
+        address loser = _other(winner);
+        uint256 winnerPk = winner == alice ? ALICE_PK : BOB_PK;
+        uint256 loserPk = loser == alice ? ALICE_PK : BOB_PK;
+        // Pot 6 cUSDT: winner 4.8 (80%), platform 1.2 (20%).
+        assertEq(_balance(winner, winnerPk), FUND - ENTRY_BASE + 4_800_000);
+        assertEq(_balance(loser, loserPk), FUND - ENTRY_BASE);
+        assertEq(_balance(platformAddr, PLATFORM_PK), 1_200_000);
+        (,,, bool settled, bool pending) = game.getStakedSummary(matchId);
+        assertTrue(settled);
+        assertFalse(pending);
+    }
+
+    function test_stakedDrawRefundsBoth() public {
+        (uint256 matchId,) = _startStakedMatch();
+        for (uint8 i = 0; i < 24; i++) {
+            address attacker = _turnPlayer(matchId);
+            bool hit = _attackAndReveal(matchId, attacker, uint8(3 + i / 2));
+            assertFalse(hit);
+        }
+        (,,,,, bool finished, address w,,,,,) = game.getMatch(matchId);
+        assertTrue(finished);
+        assertEq(w, address(0)); // draw
+        assertEq(_balance(alice, ALICE_PK), FUND); // full refund
+        assertEq(_balance(bob, BOB_PK), FUND);
+        (,,, bool settled, bool pending) = game.getStakedSummary(matchId);
+        assertTrue(settled);
+        assertFalse(pending);
+    }
+
+    function test_stakedForfeitPaysWinner80_20() public {
+        (uint256 matchId,) = _startStakedMatch();
+        address forfeiter = _turnPlayer(matchId);
+        address winner = _other(forfeiter);
+        vm.prank(forfeiter);
+        game.forfeitMatch(matchId);
+        uint256 winnerPk = winner == alice ? ALICE_PK : BOB_PK;
+        assertEq(_balance(winner, winnerPk), FUND - ENTRY_BASE + 4_800_000);
+        assertEq(_balance(platformAddr, PLATFORM_PK), 1_200_000);
+        (,,, bool settled,) = game.getStakedSummary(matchId);
+        assertTrue(settled);
+    }
+
+    function test_stakedCancelRefundsBoth() public {
+        _fundPlayer(alice, FUND);
+        _fundPlayer(bob, FUND);
+        uint256 matchId = _createStaked();
+        _joinStaked(matchId, bob);
+        vm.prank(alice);
+        game.cancelMatch(matchId);
+        assertEq(_balance(alice, ALICE_PK), FUND);
+        assertEq(_balance(bob, BOB_PK), FUND);
+        (,,, bool settled, bool pending) = game.getStakedSummary(matchId);
+        assertTrue(settled);
+        assertFalse(pending);
+    }
+
+    function test_stakedCancelBeforeJoinRefundsCreator() public {
+        _fundPlayer(alice, FUND);
+        uint256 matchId = _createStaked();
+        vm.prank(alice);
+        game.cancelMatch(matchId);
+        assertEq(_balance(alice, ALICE_PK), FUND);
+    }
+
+    /// @dev Rating >= 1200 cannot create or join Bronze. Alice wins ranked
+    ///      forfeits until her rating crosses 1200 (coarse Elo: +16/win
+    ///      while the gap is < 400), then both gates are checked.
+    function _raiseAliceRating() internal {
+        for (uint256 i = 0; i < 20 && game.ratingOf(alice) < 1200; i++) {
+            (uint256 m,) = _startMatch(true);
+            vm.prank(bob);
+            game.forfeitMatch(m);
+        }
+        assertGe(game.ratingOf(alice), 1200);
+    }
+
+    function _stakedInput() internal returns (externalEuint64 enc, bytes memory proof) {
+        (enc, proof) = _entryInput();
+    }
+
+    function test_stakedRatingGateCreate() public {
+        _raiseAliceRating();
+        _fundPlayer(alice, FUND);
+        (externalEuint64 enc, bytes memory proof) = _stakedInput();
+        // Capture the rating BEFORE prank: evaluating it inside the
+        // expectRevert argument would consume the prank (it is a call).
+        uint32 rating = game.ratingOf(alice);
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(DeepSignalGame.TierNotEligible.selector, alice, rating, 1200));
+        game.createStakedMatch(0, enc, proof);
+    }
+
+    function test_stakedRatingGateJoin() public {
+        _raiseAliceRating();
+        _fundPlayer(alice, FUND);
+        _fundPlayer(bob, FUND);
+        // Bob (low rating) can create; high-rated Alice cannot join it.
+        (externalEuint64 encB, bytes memory proofB) = _stakedInput();
+        vm.prank(bob);
+        uint256 matchId = game.createStakedMatch(0, encB, proofB);
+        (externalEuint64 encA, bytes memory proofA) = _stakedInput();
+        uint32 rating = game.ratingOf(alice); // before prank (see above)
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(DeepSignalGame.TierNotEligible.selector, alice, rating, 1200));
+        game.joinStakedMatch(matchId, encA, proofA);
+    }
+
+    function test_stakedInvalidTierRejected() public {
+        _fundPlayer(alice, FUND);
+        (externalEuint64 enc, bytes memory proof) = _entryInput();
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(DeepSignalGame.InvalidTier.selector, 1));
+        game.createStakedMatch(1, enc, proof);
+    }
+
+    function test_stakedFreeJoinRejected() public {
+        _fundPlayer(alice, FUND);
+        uint256 matchId = _createStaked();
+        vm.prank(bob);
+        vm.expectRevert(abi.encodeWithSelector(DeepSignalGame.MatchAlreadyStaked.selector, matchId));
+        game.joinMatch(matchId);
+    }
+
+    /// @dev A free match has no stake: no entry, no operator, no payout.
+    function test_freeMatchHasNoStake() public {
+        uint256 matchId = _setupDeployedMatch(true); // no funding, no operator
+        (bool staked,, uint256 entry,,) = game.getStakedSummary(matchId);
+        assertFalse(staked);
+        assertEq(entry, 0);
+    }
+
+    /// @dev Payout failure is retryable, never burned: swap the token to an
+    ///      empty wrapper before the winning reveal so both payouts revert
+    ///      (game has no balance in the new token), then swap back and retry.
+    function test_stakedPayoutFailureRetryable() public {
+        ERC20Mock underlyingB = new ERC20Mock("USDTMock", "USDT", 6);
+        ERC7984ERC20WrapperMock tokenB =
+            new ERC7984ERC20WrapperMock(IERC20(address(underlyingB)), "cUSDTMock", "cUSDT", "");
+        (uint256 matchId, uint8 starter) = _startStakedMatch();
+        address winner = starter == 0 ? alice : bob;
+        uint256 winnerPk = winner == alice ? ALICE_PK : BOB_PK;
+
+        // Point the game at the empty token, then play to the win: the
+        // settlement at match finish tries to pay from the empty token.
+        game.setToken(address(tokenB));
+        address w = _finishWin(matchId, starter);
+        assertEq(w, winner);
+        (,,, bool settled, bool pending) = game.getStakedSummary(matchId);
+        assertFalse(settled);
+        assertTrue(pending);
+        assertEq(_balance(winner, winnerPk), FUND - ENTRY_BASE); // nothing paid yet
+
+        // Swap the real token back and retry: both payouts land, once.
+        game.setToken(address(token));
+        game.claimStakedPayout(matchId);
+        assertEq(_balance(winner, winnerPk), FUND - ENTRY_BASE + 4_800_000);
+        assertEq(_balance(platformAddr, PLATFORM_PK), 1_200_000);
+        (,,, bool settled2, bool pending2) = game.getStakedSummary(matchId);
+        assertTrue(settled2);
+        assertFalse(pending2);
+        vm.expectRevert(abi.encodeWithSelector(DeepSignalGame.NoStakedPayoutPending.selector, matchId));
+        game.claimStakedPayout(matchId);
+        // No double payout on the (reverted) second retry.
+        assertEq(_balance(winner, winnerPk), FUND - ENTRY_BASE + 4_800_000);
     }
 }

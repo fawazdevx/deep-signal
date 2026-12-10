@@ -252,7 +252,7 @@ contract DeepSignalRewardsTest is FhevmTest {
     // End-to-end: real game XP -> real rewards claim
     // ------------------------------------------------------------------------
     function test_realGameXpFeedsRewards() public {
-        DeepSignalGame realGame = new DeepSignalGame();
+        DeepSignalGame realGame = new DeepSignalGame(address(token));
         DeepSignalRewards realRewards = new DeepSignalRewards(address(realGame), address(token));
         realRewards.startSeason(1, 0);
         _fundVaultFor(address(realRewards), 100 * ONE_CLAIM_BASE);

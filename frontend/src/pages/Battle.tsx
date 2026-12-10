@@ -13,7 +13,7 @@ import { useAttackHistory, usePlayerStats } from "../hooks/useStats";
 import { useFleetStore } from "../game/FleetContext";
 import { useFhe } from "../encryption/FheContext";
 import { userDecryptMany, userDecryptUint } from "../encryption/fhe";
-import { addressesFor } from "../lib/network";
+import { addressesFor, BRONZE_MAX_RATING, BRONZE_PLATFORM_WHOLE, BRONZE_POT_WHOLE, BRONZE_WINNER_WHOLE } from "../lib/network";
 import { friendlyError, sanitizeErrorText } from "../lib/errors";
 import { GAME_ABI } from "../contracts/generated";
 import { coordLabel, shortAddress, xpForOutcome, type Address } from "../types/game";
@@ -298,8 +298,21 @@ export default function Battle() {
   const join = async () => {
     if (!matchId) return;
     setJoinError(null);
-    const hash = await actions.joinMatch(matchId);
+    const hash = data.stakedInfo?.staked
+      ? await actions.joinStakedMatch(matchId)
+      : await actions.joinMatch(matchId);
     if (!hash) setJoinError(actions.error ? sanitizeErrorText(actions.error) : "Could not join this match.");
+  };
+
+  const [approved, setApproved] = useState(false);
+  const approveEntry = async () => {
+    const h = await actions.approveGameOperator();
+    if (h) setApproved(true);
+  };
+
+  const retryStakedPayout = async () => {
+    if (!matchId) return;
+    await actions.claimStakedPayout(matchId);
   };
 
   const outcome: "win" | "loss" | "draw" | null = match.finished
@@ -329,6 +342,23 @@ export default function Battle() {
 
       {!game && <DeploymentBanner chainId={chainId} />}
 
+      {/* Staked tier badge + pot */}
+      {data.stakedInfo?.staked && (
+        <div role="status" className="panel-status rounded-xl px-4 py-3 text-sm">
+          <strong>Bronze staked match</strong>{" "}
+          <span className="text-muted">
+            Pot {BRONZE_POT_WHOLE} cUSDT · Winner {BRONZE_WINNER_WHOLE} (80%) · Platform {BRONZE_PLATFORM_WHOLE} (20%) ·
+            Draw refunds both entries · Rating under {BRONZE_MAX_RATING}
+          </span>
+          {data.stakedInfo.stakePayoutPending && match.finished && (
+            <span className="ml-2">
+              <span className="text-danger">A staked payout is still waiting.</span>{" "}
+              <button type="button" className="font-semibold text-egyptian-bright underline" onClick={() => void retryStakedPayout()}>Retry payout</button>
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Pending verification banner */}
       {data.pendingKind !== "none" && !match.finished && (
         <div role="status" className="panel-status rounded-xl px-4 py-3 text-sm">
@@ -353,10 +383,24 @@ export default function Battle() {
       {isOpen && !isPlayer && (
         <Panel tone="feature" title="This match is waiting for an opponent">
           <p className="text-sm text-muted">The creator is waiting. Joining makes you player 1 — you will then deploy your fleet.</p>
+          {data.stakedInfo?.staked && (
+            <p className="mt-2 text-sm text-muted">
+              Bronze staked match: joining costs a 3 cUSDT entry (encrypted, held in escrow).
+              Winner takes {BRONZE_WINNER_WHOLE} cUSDT, platform {BRONZE_PLATFORM_WHOLE} cUSDT; a draw refunds both entries.
+            </p>
+          )}
           <div className="mt-4 flex gap-2">
-            <Button disabled={!address} onClick={join}>Join match</Button>
+            <Button disabled={!address || (data.stakedInfo?.staked && !approved)} onClick={join}>Join match</Button>
             <Button variant="secondary" onClick={() => navigate("/lobby")}>Back to lobby</Button>
           </div>
+          {data.stakedInfo?.staked && (
+            <div className="mt-3">
+              <Button variant="secondary" disabled={!address || approved} onClick={() => void approveEntry()}>
+                {approved ? "Game approved ✓" : "Approve game to hold your entry"}
+              </Button>
+              {!approved && <p className="mt-2 text-xs text-muted">Approve the game contract (ERC-7984 operator) first, then join.</p>}
+            </div>
+          )}
           {joinError && <p role="alert" className="mt-3 text-sm text-danger">{joinError}</p>}
           {actions.error && <p role="alert" className="mt-3 text-sm text-danger">{actions.error}</p>}
         </Panel>

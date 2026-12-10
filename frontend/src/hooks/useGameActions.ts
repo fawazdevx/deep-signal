@@ -6,9 +6,32 @@ import { useAccount, useChainId, usePublicClient, useWriteContract } from "wagmi
 import { GAME_ABI, REWARDS_ABI } from "../contracts/generated";
 import { addressesFor } from "../lib/network";
 import { useFhe } from "../encryption/FheContext";
-import { encryptFleet } from "../encryption/fhe";
+import { encryptFleet, encryptUint64, userDecryptUint } from "../encryption/fhe";
 import { friendlyError } from "../lib/errors";
+import { BRONZE_ENTRY_WHOLE, BRONZE_TIER_ID } from "../lib/network";
 import type { Address, TxPhase } from "../types/game";
+
+/** Minimal ERC-7984 ABI fragment for the operator/balance calls the
+ *  staked flow needs (the full token ABI is not in generated.ts). */
+const TOKEN_OPERATOR_ABI = [
+  {
+    name: "setOperator",
+    type: "function",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "operator", type: "address" },
+      { name: "until", type: "uint48" },
+    ],
+    outputs: [],
+  },
+  {
+    name: "confidentialBalanceOf",
+    type: "function",
+    stateMutability: "view",
+    inputs: [{ name: "account", type: "address" }],
+    outputs: [{ name: "", type: "bytes32" }],
+  },
+] as const;
 
 // Re-exported for backwards compatibility: previously friendlyError lived here.
 export { friendlyError } from "../lib/errors";
@@ -29,6 +52,7 @@ export function useGameActions() {
   const addrs = addressesFor(chainId);
   const game = addrs.game;
   const rewards = addrs.rewards;
+  const token = addrs.token;
 
   const run = useCallback(
     async (fn: () => Promise<string>): Promise<string | null> => {
@@ -167,6 +191,140 @@ export function useGameActions() {
     [rewards, run, writeContractAsync],
   );
 
+  // ------------------------------------------------------------------------
+  // Staked tiers — Bronze only (docs/staked-tiers.md). Hidden behind
+  // STAKED_TIERS_ENABLED in the UI; the contracts enforce the rules.
+  // ------------------------------------------------------------------------
+  const bronzeEntryBaseUnits = useCallback(async (): Promise<bigint> => {
+    if (game && publicClient) {
+      try {
+        const entry = await publicClient.readContract({
+          address: game,
+          abi: GAME_ABI,
+          functionName: "bronzeEntryBaseUnits",
+        });
+        return entry as bigint;
+      } catch {
+        // Fall through to the documented default (3 whole cUSDT, 6 decimals).
+      }
+    }
+    return BigInt(BRONZE_ENTRY_WHOLE) * 10n ** 6n;
+  }, [game, publicClient]);
+
+  /// @dev Silent-0 mitigation: ERC-7984 caps an underfunded
+  ///      confidentialTransferFrom to 0 WITHOUT reverting, so the game
+  ///      would record an entry it never received. Check the player's
+  ///      decrypted cUSDT balance before paying an entry; a balance that
+  ///      cannot be decrypted is treated as 0.
+  const hasEntryBalance = useCallback(async (): Promise<boolean> => {
+    if (!token || !sdk || !address || !publicClient) return false;
+    try {
+      const handle = await publicClient.readContract({
+        address: token,
+        abi: TOKEN_OPERATOR_ABI,
+        functionName: "confidentialBalanceOf",
+        args: [address],
+      });
+      const balance = await userDecryptUint(sdk, handle as string, token);
+      return BigInt(balance) >= (await bronzeEntryBaseUnits());
+    } catch {
+      return false;
+    }
+  }, [token, sdk, address, publicClient, bronzeEntryBaseUnits]);
+
+  /// @dev Authorise the game contract as ERC-7984 operator (once; the
+  ///      approval lasts until the given timestamp, not per match).
+  const approveGameOperator = useCallback(async (): Promise<string | null> => {
+    if (!token || !game) return null;
+    return run(() =>
+      writeContractAsync({
+        address: token,
+        abi: TOKEN_OPERATOR_ABI,
+        functionName: "setOperator",
+        args: [game, 281474976710655], // uint48 max
+      }),
+    );
+  }, [token, game, run, writeContractAsync]);
+
+  const createStakedMatch = useCallback(async (): Promise<{ matchId: bigint; hash: string } | null> => {
+    if (!game || !token || !sdk || !address || !publicClient) {
+      setError("Connect your wallet and wait for the FHE SDK to initialise.");
+      setPhase("error");
+      return null;
+    }
+    if (!(await hasEntryBalance())) {
+      setError("You need at least 3 cUSDT to enter a Bronze match. Get test cUSDT first.");
+      setPhase("error");
+      return null;
+    }
+    setError(null);
+    setPhase("encrypting");
+    try {
+      const entry = await bronzeEntryBaseUnits();
+      // Input-proof user = the game contract (it calls the token), target
+      // = the token — same binding as Rewards.fundFromSponsor.
+      const { handle, inputProof } = await encryptUint64(sdk, token, game, entry);
+      setPhase("submitting");
+      const hash = await writeContractAsync({
+        address: game,
+        abi: GAME_ABI,
+        functionName: "createStakedMatch",
+        args: [BRONZE_TIER_ID, handle as `0x${string}`, inputProof],
+      });
+      setPhase("computing");
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      const log = receipt.logs.find((l) => l.address.toLowerCase() === game.toLowerCase());
+      const matchId = log ? BigInt(log.topics[1] as string) : 0n;
+      setPhase("confirmed");
+      return { matchId, hash };
+    } catch (e) {
+      setPhase("error");
+      setError(friendlyError(e));
+      return null;
+    }
+  }, [game, token, sdk, address, publicClient, hasEntryBalance, bronzeEntryBaseUnits, writeContractAsync]);
+
+  const joinStakedMatch = useCallback(
+    async (matchId: bigint) => {
+      if (!game || !token || !sdk || !address) return null;
+      if (!(await hasEntryBalance())) {
+        setError("You need at least 3 cUSDT to enter a Bronze match. Get test cUSDT first.");
+        setPhase("error");
+        return null;
+      }
+      setError(null);
+      setPhase("encrypting");
+      try {
+        const entry = await bronzeEntryBaseUnits();
+        const { handle, inputProof } = await encryptUint64(sdk, token, game, entry);
+        setPhase("submitting");
+        const hash = await writeContractAsync({
+          address: game,
+          abi: GAME_ABI,
+          functionName: "joinStakedMatch",
+          args: [matchId, handle as `0x${string}`, inputProof],
+        });
+        setPhase("confirmed");
+        return hash;
+      } catch (e) {
+        setPhase("error");
+        setError(friendlyError(e));
+        return null;
+      }
+    },
+    [game, token, sdk, address, hasEntryBalance, bronzeEntryBaseUnits, writeContractAsync],
+  );
+
+  const claimStakedPayout = useCallback(
+    async (matchId: bigint) => {
+      if (!game) return null;
+      return run(() =>
+        writeContractAsync({ address: game, abi: GAME_ABI, functionName: "claimStakedPayout", args: [matchId] }),
+      );
+    },
+    [game, run, writeContractAsync],
+  );
+
   return {
     phase,
     error,
@@ -182,6 +340,10 @@ export function useGameActions() {
     attack,
     useSonar,
     claimMilestone,
+    approveGameOperator,
+    createStakedMatch,
+    joinStakedMatch,
+    claimStakedPayout,
     contractsDeployed: Boolean(game),
   };
 }

@@ -161,6 +161,16 @@ funded and monitor the token's `ConfidentialTransfer` events. See
   non-qualifying matches; only XP is withheld.
 - **Practice abuse:** practice earns nothing, by design.
 
+## Staked tiers (Bronze only, separate from milestones)
+
+Milestone claims above are sponsor-funded and free to the player. There
+is also an opt-in **staked** mode: Bronze only, 3 cUSDT entry per player,
+winner 80% (4.8), platform 20% (1.2), draw refunds both entries, rating
+gate < 1200. It lives in `DeepSignalGame` (escrow + payout), not in this
+vault, and is feature-flagged OFF in the frontend until a live staked
+match has been tested. Full design, operator flow, and the silent-0
+limitations: [staked-tiers.md](staked-tiers.md).
+
 ## What is public vs private
 
 | Item | Visibility |

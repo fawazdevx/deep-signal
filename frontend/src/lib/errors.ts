@@ -49,6 +49,13 @@ const KNOWN_FRIENDLY = new Set([
   "This move was rejected by the contract. Please check the match state and try again.",
   "You have already claimed this milestone.",
   "You do not have enough XP for this milestone yet.",
+  "Bronze is for players rated under 1200. Your rating is too high for this tier.",
+  "That tier does not exist yet — only Bronze is available.",
+  "This is a staked match — join it with an entry, not the free join.",
+  "Your entry for this match was already paid.",
+  "There is no staked payout waiting for this match.",
+  "Staked matches are not set up yet on this network.",
+  "You need at least 3 cUSDT to enter a Bronze match. Get test cUSDT first.",
   "The season reward limit has been reached.",
   "Connect your wallet and wait for the FHE SDK to initialise.",
   "Transaction failed.",
@@ -111,6 +118,13 @@ function classify(m: string): string | null {
   if (/NoAttackPending/i.test(m)) return "No attack is waiting to be revealed.";
   if (/NoStarterPending/i.test(m)) return "No starter draw is waiting to be revealed.";
   if (/AlreadyClaimed/i.test(m)) return "You have already claimed this milestone.";
+  if (/TierNotEligible/i.test(m)) return "Bronze is for players rated under 1200. Your rating is too high for this tier.";
+  if (/InvalidTier/i.test(m)) return "That tier does not exist yet — only Bronze is available.";
+  if (/MatchAlreadyStaked/i.test(m)) return "This is a staked match — join it with an entry, not the free join.";
+  if (/EntryAlreadyPaid/i.test(m)) return "Your entry for this match was already paid.";
+  if (/EntryNotPaid/i.test(m)) return "Your entry for this match has not been paid yet.";
+  if (/NoStakedPayoutPending/i.test(m)) return "There is no staked payout waiting for this match.";
+  if (/TokenNotSet/i.test(m)) return "Staked matches are not set up yet on this network.";
   if (/NotEligible/i.test(m)) return "You do not have enough XP for this milestone yet.";
   if (/SeasonCapExceeded/i.test(m)) return "The season reward limit has been reached.";
   if (/MilestoneOutOfRange|AmountOverflow|InvalidCap|InvalidPlayerIndex/i.test(m)) {

@@ -1,15 +1,21 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {FHE, ebool, euint8, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, ebool, euint8, euint64, externalEuint64, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {Ownable} from "@openzeppelin-contracts/access/Ownable.sol";
 import {ReentrancyGuard} from "@openzeppelin-contracts/utils/ReentrancyGuard.sol";
+import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984.sol";
 
 /// @title DEEP SIGNAL — confidential 2-player naval Battleship on FHEVM
 /// @notice 5x5 board (coords 0..24), 3 ships per player, 1 attack per turn,
 ///         SONAR PULSE (2 charges/player), win = find all 3 enemy ships,
 ///         draw = both players exhaust 12 attacks each.
+///         Staked tier (Bronze only, opt-in, ranked only): each player pays
+///         3 whole cUSDT entry into escrow; winner takes 80% of the 6 cUSDT
+///         pot, the platform takes 20%; a draw refunds both entries in full.
+///         Bronze requires effective rating < 1200 for both players.
+///         Free ranked/practice matches are unchanged and need no entry.
 /// @dev Fleet coordinates are NEVER stored, emitted, or returned in plaintext.
 ///      They live onchain only as euint8 handles. All FHE results that the
 ///      contract must act on (fleet validity, hit/miss, starting player) go
@@ -31,6 +37,14 @@ contract DeepSignalGame is ZamaEthereumConfig, Ownable, ReentrancyGuard {
     uint32 public constant START_RATING = 1000;
     uint32 public constant MIN_RATING = 100;
     uint32 public constant ELO_K = 32;
+
+    // Staked tiers: Bronze only for now (tier id 0). Any other tier id is
+    // rejected; Silver/Gold are a future addition, not a hidden code path.
+    uint8 public constant BRONZE_TIER = 0;
+    uint32 public constant BRONZE_MAX_RATING = 1200; // effective rating must be < 1200
+    uint256 public constant BRONZE_ENTRY_WHOLE = 3; // whole cUSDT per player
+    uint256 public constant WINNER_BPS = 8000; // 80% of the pot
+    uint256 public constant PLATFORM_BPS = 2000; // 20% of the pot
 
     // XP (ranked matches only; practice earns 0 redeemable XP).
     uint256 public constant XP_COMPLETE_RANKED = 5;
@@ -61,6 +75,24 @@ contract DeepSignalGame is ZamaEthereumConfig, Ownable, ReentrancyGuard {
         uint8[2] hitsScored;
         uint8[2] sonarCharges;
         uint32[2] attackedBitmap; // per-attacker bitmap of coords already attacked
+        // Staked tier (Bronze only). Free matches: staked=false, entry=0.
+        bool staked;
+        uint8 tier;
+        uint256 entryBaseUnits; // per-player entry, in token base units (0 if free)
+        bool[2] entryPaid;
+        // Pending staked payout: payee0/amount0 and payee1/amount1, each
+        // paid once. stakeSettled = both paid (or no payout owed).
+        // For a win: payee0 = winner (80%), payee1 = platform (20%).
+        // For a draw: payee0 = player0 refund, payee1 = player1 refund.
+        // For a cancel refund: payee of an unpaid player is address(0)/0.
+        bool stakeSettled;
+        bool stakePayoutPending;
+        address stakePayee0;
+        uint256 stakeAmount0;
+        bool stakePaid0;
+        address stakePayee1;
+        uint256 stakeAmount1;
+        bool stakePaid1;
     }
 
     struct PlayerStats {
@@ -100,6 +132,15 @@ contract DeepSignalGame is ZamaEthereumConfig, Ownable, ReentrancyGuard {
     error InvalidPlayerIndex(uint8 index);
     error InvalidCap(uint256 cap);
     error ZeroAddress();
+    error InvalidTier(uint8 tier);
+    error TierNotEligible(address player, uint32 rating, uint32 maxRating);
+    error MatchNotStaked(uint256 matchId);
+    error MatchAlreadyStaked(uint256 matchId);
+    error EntryAlreadyPaid(uint256 matchId, address player);
+    error EntryNotPaid(uint256 matchId, address player);
+    error TokenNotSet();
+    error AmountOverflow(uint256 amount);
+    error NoStakedPayoutPending(uint256 matchId);
 
     // ------------------------------------------------------------------------
     // Events (never contain fleet coordinates)
@@ -121,6 +162,13 @@ contract DeepSignalGame is ZamaEthereumConfig, Ownable, ReentrancyGuard {
     event XpAwarded(address indexed player, uint256 indexed matchId, uint256 amount);
     event DailyCapUpdated(uint256 newCap);
     event SameOpponentCooldownUpdated(uint256 newCooldown);
+    event StakedMatchCreated(uint256 indexed matchId, address indexed creator, uint8 tier, uint256 entryBaseUnits);
+    event StakedEntryPaid(uint256 indexed matchId, address indexed player, uint256 entryBaseUnits);
+    event StakedPayout(uint256 indexed matchId, address indexed payee, uint256 amountBaseUnits, bool platformShare);
+    event StakedPayoutFailed(uint256 indexed matchId, address indexed payee, uint256 amountBaseUnits);
+    event StakedPayoutSettled(uint256 indexed matchId);
+    event PlatformUpdated(address indexed platform);
+    event TokenUpdated(address indexed token);
 
     // ------------------------------------------------------------------------
     // Storage
@@ -151,7 +199,28 @@ contract DeepSignalGame is ZamaEthereumConfig, Ownable, ReentrancyGuard {
     mapping(address => mapping(uint256 => uint256)) private _rankedCompletionsToday; // player => day => count
     mapping(bytes32 => uint256) private _lastRankedPairAt; // ordered-pair hash => timestamp
 
-    constructor() Ownable(msg.sender) {}
+    /// @notice ERC-7984 cUSDT token used for staked entries/payouts.
+    IERC7984 public token;
+    /// @notice Receives the 20% platform share of every staked pot.
+    ///         Initially the deployer/owner; owner-settable.
+    address public platform;
+
+    constructor(address token_) Ownable(msg.sender) {
+        if (token_ == address(0)) revert ZeroAddress();
+        token = IERC7984(token_);
+        platform = msg.sender;
+    }
+
+    /// @notice Per-player Bronze entry in token base units, from live decimals.
+    function bronzeEntryBaseUnits() public view returns (uint256) {
+        return BRONZE_ENTRY_WHOLE * (10 ** uint256(token.decimals()));
+    }
+
+    /// @notice Entry in base units for a tier (Bronze only).
+    function entryBaseUnitsFor(uint8 tier) public view returns (uint256) {
+        if (tier != BRONZE_TIER) revert InvalidTier(tier);
+        return bronzeEntryBaseUnits();
+    }
 
     // ------------------------------------------------------------------------
     // Match lifecycle
@@ -168,6 +237,62 @@ contract DeepSignalGame is ZamaEthereumConfig, Ownable, ReentrancyGuard {
         emit MatchCreated(matchId, msg.sender, ranked);
     }
 
+    /// @notice Create a Bronze staked match (ranked only). The creator pays
+    ///         the 3 cUSDT entry into escrow in this call.
+    /// @dev Entry collection mirrors DeepSignalRewards.fundFromSponsor: the
+    ///      player must first call token.setOperator(game, until), then
+    ///      encrypt the entry amount with user = this game contract and
+    ///      target = the token contract (encryptUint64(entry, game, token)).
+    ///      The encrypted amount itself is opaque onchain: the contract
+    ///      cannot verify the encrypted value equals the entry, so the
+    ///      frontend must encrypt exactly entryBaseUnitsFor(tier). A player
+    ///      encrypting less only underfunds the pot they themselves may win.
+    ///      Bronze requires effective rating < BRONZE_MAX_RATING.
+    function createStakedMatch(uint8 tier, externalEuint64 encryptedEntry, bytes calldata inputProof)
+        external
+        nonReentrant
+        returns (uint256 matchId)
+    {
+        if (tier != BRONZE_TIER) revert InvalidTier(tier);
+        uint32 rating = _effectiveRating(msg.sender);
+        if (rating >= BRONZE_MAX_RATING) revert TierNotEligible(msg.sender, rating, BRONZE_MAX_RATING);
+        uint256 entry = entryBaseUnitsFor(tier);
+        if (entry > type(uint64).max) revert AmountOverflow(entry);
+
+        matchId = _nextMatchId++;
+        MatchInfo storage m = _matches[matchId];
+        m.player0 = msg.sender;
+        m.ranked = true;
+        m.sonarCharges[0] = SONAR_CHARGES;
+        m.sonarCharges[1] = SONAR_CHARGES;
+        m.staked = true;
+        m.tier = tier;
+        m.entryBaseUnits = entry;
+        m.stakeSettled = true; // no payout owed until the match finishes
+        _registerPlayer(msg.sender);
+        emit MatchCreated(matchId, msg.sender, true);
+        emit StakedMatchCreated(matchId, msg.sender, tier, entry);
+
+        _collectEntry(matchId, 0, msg.sender, encryptedEntry, inputProof);
+    }
+
+    /// @dev Pull one player's entry into escrow via confidentialTransferFrom.
+    ///      Marks entryPaid; the transfer itself does not revert on an
+    ///      underfunded (silent-0) transfer — see docs/staked-tiers.md.
+    function _collectEntry(
+        uint256 matchId,
+        uint8 idx,
+        address player,
+        externalEuint64 encryptedEntry,
+        bytes calldata inputProof
+    ) internal {
+        MatchInfo storage m = _matches[matchId];
+        if (m.entryPaid[idx]) revert EntryAlreadyPaid(matchId, player);
+        token.confidentialTransferFrom(player, address(this), encryptedEntry, inputProof);
+        m.entryPaid[idx] = true;
+        emit StakedEntryPaid(matchId, player, m.entryBaseUnits);
+    }
+
     /// @notice Join an open match as player 1.
     function joinMatch(uint256 matchId) external nonReentrant {
         MatchInfo storage m = _matches[matchId];
@@ -176,13 +301,36 @@ contract DeepSignalGame is ZamaEthereumConfig, Ownable, ReentrancyGuard {
         if (m.player1 != address(0)) revert MatchAlreadyJoined(matchId);
         if (m.started || m.finished) revert MatchNotJoinable(matchId);
         if (msg.sender == m.player0) revert SelfMatch();
+        if (m.staked) revert MatchAlreadyStaked(matchId); // staked matches join via joinStakedMatch
         m.player1 = msg.sender;
         _registerPlayer(msg.sender);
         emit MatchJoined(matchId, msg.sender);
     }
 
+    /// @notice Join an open Bronze staked match as player 1, paying the entry.
+    function joinStakedMatch(uint256 matchId, externalEuint64 encryptedEntry, bytes calldata inputProof)
+        external
+        nonReentrant
+    {
+        MatchInfo storage m = _matches[matchId];
+        if (m.player0 == address(0)) revert MatchNotFound(matchId);
+        if (!m.staked) revert MatchNotStaked(matchId);
+        if (m.cancelled) revert MatchAlreadyCancelled(matchId);
+        if (m.player1 != address(0)) revert MatchAlreadyJoined(matchId);
+        if (m.started || m.finished) revert MatchNotJoinable(matchId);
+        if (msg.sender == m.player0) revert SelfMatch();
+        uint32 rating = _effectiveRating(msg.sender);
+        if (rating >= BRONZE_MAX_RATING) revert TierNotEligible(msg.sender, rating, BRONZE_MAX_RATING);
+        m.player1 = msg.sender;
+        _registerPlayer(msg.sender);
+        emit MatchJoined(matchId, msg.sender);
+        _collectEntry(matchId, 1, msg.sender, encryptedEntry, inputProof);
+    }
+
     /// @notice Cancel a match that has not started yet. Either player may cancel.
-    /// @dev No stats or XP are recorded for a cancelled match.
+    /// @dev No stats or XP are recorded for a cancelled match. A staked
+    ///      match refunds every paid entry in full (platform gets 0);
+    ///      a payout that reverts is left pending for claimStakedPayout.
     function cancelMatch(uint256 matchId) external nonReentrant {
         MatchInfo storage m = _matches[matchId];
         if (m.player0 == address(0)) revert MatchNotFound(matchId);
@@ -192,6 +340,21 @@ contract DeepSignalGame is ZamaEthereumConfig, Ownable, ReentrancyGuard {
         if (m.cancelled) revert MatchAlreadyCancelled(matchId);
         m.cancelled = true;
         emit MatchCancelled(matchId, msg.sender);
+        if (m.staked) _refundEntries(matchId);
+    }
+
+    /// @dev Refund paid staked entries in full (cancel / draw share this).
+    function _refundEntries(uint256 matchId) internal {
+        MatchInfo storage m = _matches[matchId];
+        m.stakePayee0 = m.entryPaid[0] ? m.player0 : address(0);
+        m.stakeAmount0 = m.entryPaid[0] ? m.entryBaseUnits : 0;
+        m.stakePaid0 = !m.entryPaid[0];
+        m.stakePayee1 = m.player1 != address(0) && m.entryPaid[1] ? m.player1 : address(0);
+        m.stakeAmount1 = m.entryPaid[1] ? m.entryBaseUnits : 0;
+        m.stakePaid1 = !m.entryPaid[1];
+        m.stakeSettled = false;
+        m.stakePayoutPending = true;
+        _attemptStakedPayouts(matchId);
     }
 
     /// @notice Forfeit an active match. The opponent wins; the forfeiter
@@ -445,6 +608,90 @@ contract DeepSignalGame is ZamaEthereumConfig, Ownable, ReentrancyGuard {
     }
 
     // ------------------------------------------------------------------------
+    // Staked payouts (Bronze only)
+    // ------------------------------------------------------------------------
+    /// @dev Winner 80% / platform 20% of the pot; draw refunds both entries.
+    ///      Amounts are public config (entry * 10^decimals), built with
+    ///      FHE.asEuint64 like DeepSignalRewards._payout; balances stay
+    ///      confidential. A payout that reverts is left pending — never
+    ///      burned — for claimStakedPayout().
+    function _settleStake(uint256 matchId, address winner, bool draw) internal {
+        MatchInfo storage m = _matches[matchId];
+        uint256 pot = m.entryBaseUnits * 2;
+        if (draw) {
+            m.stakePayee0 = m.player0;
+            m.stakeAmount0 = m.entryBaseUnits;
+            m.stakePaid0 = false;
+            m.stakePayee1 = m.player1;
+            m.stakeAmount1 = m.entryBaseUnits;
+            m.stakePaid1 = false;
+        } else {
+            m.stakePayee0 = winner;
+            m.stakeAmount0 = (pot * WINNER_BPS) / 10000;
+            m.stakePaid0 = false;
+            m.stakePayee1 = platform;
+            m.stakeAmount1 = (pot * PLATFORM_BPS) / 10000;
+            m.stakePaid1 = false;
+        }
+        m.stakeSettled = false;
+        m.stakePayoutPending = true;
+        _attemptStakedPayouts(matchId);
+    }
+
+    /// @dev Attempts each unpaid staked payout once (try/catch per payee).
+    ///      Updates stakeSettled / stakePayoutPending accordingly.
+    function _attemptStakedPayouts(uint256 matchId) internal {
+        MatchInfo storage m = _matches[matchId];
+        if (!m.stakePaid0 && m.stakePayee0 != address(0) && m.stakeAmount0 > 0) {
+            if (_payoutStaked(m.stakePayee0, m.stakeAmount0)) {
+                m.stakePaid0 = true;
+                emit StakedPayout(matchId, m.stakePayee0, m.stakeAmount0, m.stakePayee0 == platform);
+            } else {
+                emit StakedPayoutFailed(matchId, m.stakePayee0, m.stakeAmount0);
+            }
+        }
+        if (!m.stakePaid1 && m.stakePayee1 != address(0) && m.stakeAmount1 > 0) {
+            if (_payoutStaked(m.stakePayee1, m.stakeAmount1)) {
+                m.stakePaid1 = true;
+                emit StakedPayout(matchId, m.stakePayee1, m.stakeAmount1, m.stakePayee1 == platform);
+            } else {
+                emit StakedPayoutFailed(matchId, m.stakePayee1, m.stakeAmount1);
+            }
+        }
+        if (m.stakePaid0 && m.stakePaid1) {
+            m.stakeSettled = true;
+            m.stakePayoutPending = false;
+            emit StakedPayoutSettled(matchId);
+        }
+    }
+
+    /// @notice Retry any pending staked payout for a finished/cancelled
+    ///         match. Callable by anyone (like the finalize* callbacks);
+    ///         pays only the still-unpaid payees, never twice.
+    function claimStakedPayout(uint256 matchId) external nonReentrant {
+        MatchInfo storage m = _matches[matchId];
+        if (m.player0 == address(0)) revert MatchNotFound(matchId);
+        if (!m.staked) revert MatchNotStaked(matchId);
+        if (!m.stakePayoutPending) revert NoStakedPayoutPending(matchId);
+        _attemptStakedPayouts(matchId);
+    }
+
+    /// @dev Same pattern as DeepSignalRewards._payout: asEuint64 + allowThis
+    ///      + allowTransient to the token, try/catch so a revert is a
+    ///      retryable failure, not a burned entitlement.
+    function _payoutStaked(address to, uint256 amountBaseUnits) internal returns (bool) {
+        if (amountBaseUnits > type(uint64).max) return false;
+        euint64 amount = FHE.asEuint64(uint64(amountBaseUnits));
+        FHE.allowThis(amount);
+        FHE.allowTransient(amount, address(token));
+        try token.confidentialTransfer(to, amount) returns (euint64) {
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    // ------------------------------------------------------------------------
     // Results, stats, XP, Elo
     // ------------------------------------------------------------------------
     /// @notice Elo-style rating. Simplified integer Elo, K=32:
@@ -514,6 +761,10 @@ contract DeepSignalGame is ZamaEthereumConfig, Ownable, ReentrancyGuard {
 
         _applyElo(a, b, winner, draw);
 
+        // Staked payout is independent of XP qualification (daily cap /
+        // same-opponent cooldown): money owed is money owed.
+        if (m.staked) _settleStake(matchId, winner, draw);
+
         uint256 day = block.timestamp / 1 days;
         bool capOk = _rankedCompletionsToday[a][day] < dailyQualifyingCap
             && _rankedCompletionsToday[b][day] < dailyQualifyingCap;
@@ -569,6 +820,18 @@ contract DeepSignalGame is ZamaEthereumConfig, Ownable, ReentrancyGuard {
     function setSameOpponentCooldown(uint256 cooldown) external onlyOwner {
         sameOpponentCooldown = cooldown;
         emit SameOpponentCooldownUpdated(cooldown);
+    }
+
+    function setToken(address token_) external onlyOwner {
+        if (token_ == address(0)) revert ZeroAddress();
+        token = IERC7984(token_);
+        emit TokenUpdated(token_);
+    }
+
+    function setPlatformAddress(address platform_) external onlyOwner {
+        if (platform_ == address(0)) revert ZeroAddress();
+        platform = platform_;
+        emit PlatformUpdated(platform_);
     }
 
     // ------------------------------------------------------------------------
@@ -627,6 +890,59 @@ contract DeepSignalGame is ZamaEthereumConfig, Ownable, ReentrancyGuard {
 
     function isAttackPending(uint256 matchId) external view returns (bool) {
         return _matches[matchId].attackPending;
+    }
+
+    /// @notice Staked-tier state for a match (getMatch is unchanged so
+    ///         existing callers keep working).
+    function getStakedInfo(uint256 matchId)
+        external
+        view
+        returns (
+            bool staked,
+            uint8 tier,
+            uint256 entryBaseUnits,
+            bool[2] memory entryPaid,
+            bool stakeSettled,
+            bool stakePayoutPending,
+            address stakePayee0,
+            uint256 stakeAmount0,
+            bool stakePaid0,
+            address stakePayee1,
+            uint256 stakeAmount1,
+            bool stakePaid1
+        )
+    {
+        MatchInfo storage m = _matches[matchId];
+        return (
+            m.staked,
+            m.tier,
+            m.entryBaseUnits,
+            m.entryPaid,
+            m.stakeSettled,
+            m.stakePayoutPending,
+            m.stakePayee0,
+            m.stakeAmount0,
+            m.stakePaid0,
+            m.stakePayee1,
+            m.stakeAmount1,
+            m.stakePaid1
+        );
+    }
+
+    /// @notice Lightweight staked summary (avoids the 12-value tuple).
+    function getStakedSummary(uint256 matchId)
+        external
+        view
+        returns (bool staked, uint8 tier, uint256 entryBaseUnits, bool stakeSettled, bool stakePayoutPending)
+    {
+        MatchInfo storage m = _matches[matchId];
+        return (m.staked, m.tier, m.entryBaseUnits, m.stakeSettled, m.stakePayoutPending);
+    }
+
+    /// @notice Whether a player has paid their staked entry for a match.
+    function stakedEntryPaid(uint256 matchId, uint8 playerIdx) external view returns (bool) {
+        if (playerIdx > 1) revert InvalidPlayerIndex(playerIdx);
+        return _matches[matchId].entryPaid[playerIdx];
     }
 
     function pendingAttack(uint256 matchId) external view returns (address attacker, uint8 coord, bytes32 handle) {

@@ -210,6 +210,7 @@ Verified cUSDTMock addresses (Sepolia, chain id 11155111, verified against
 | [`docs/sonar.md`](docs/sonar.md) | SONAR PULSE |
 | [`docs/erc7984.md`](docs/erc7984.md) | Confidential token standard |
 | [`docs/p2e-rewards.md`](docs/p2e-rewards.md) | XP, milestones, vault |
+| [`docs/staked-tiers.md`](docs/staked-tiers.md) | Bronze staked tiers (flagged OFF until live-tested) |
 | [`docs/threat-model.md`](docs/threat-model.md) | Threats & mitigations |
 | [`docs/local-development.md`](docs/local-development.md) | Anvil + mock stack |
 | [`docs/testing.md`](docs/testing.md) | Test strategy |

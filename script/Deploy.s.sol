@@ -51,8 +51,9 @@ contract Deploy is Script {
             console.log("Mock cUSDTMock wrapper:", token);
         }
 
-        DeepSignalGame game = new DeepSignalGame();
+        DeepSignalGame game = new DeepSignalGame(token);
         console.log("DeepSignalGame:", address(game));
+        console.log("Game token (cUSDTMock):", token);
 
         DeepSignalRewards rewards = new DeepSignalRewards(address(game), token);
         console.log("DeepSignalRewards:", address(rewards));
