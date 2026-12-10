@@ -1,9 +1,7 @@
 # Contract Addresses
 
-> **Not deployed.** There are no Sepolia contract addresses yet. This
-> file and `deployments/sepolia.json` are the manifest template to be
-> filled in when Fawaz deploys from his PC. Do not fill in addresses
-> from memory or guesswork.
+> **Deployed on Sepolia, 2026-12-10.** Block 12310683, season 1 started (uncapped).
+> Both contracts verified on Etherscan — see links below.
 
 ## Already-deployed external contracts (verified)
 
@@ -15,12 +13,17 @@ These are real and verified against `zama-ai/protocol-registry`
 | cUSDTMock (ERC-7984 wrapper) | `0x4E7B06D78965594eB5EF5414c357ca21E1554491` | Sepolia (11155111) |
 | USDTMock (underlying) | `0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0` | Sepolia (11155111) |
 
-## DEEP SIGNAL contracts (not deployed)
+## DEEP SIGNAL contracts (deployed 2026-12-10, Sepolia)
 
-| Contract | Sepolia address | Deployed by | Tx hash |
-|---|---|---|---|
-| `DeepSignalGame` | — | — | — |
-| `DeepSignalRewards` | — | — | — |
+| Contract | Sepolia address | Tx hash |
+|---|---|---|
+| `DeepSignalGame` | `0xF4f15A9C313767513546dD2Fa04878A6B114CbFF` | `0xcfd6d546278086027f7da639ad66dcfa4742d1c066fc5ac9f7cc5adb55ccfdd4` |
+| `DeepSignalRewards` | `0xdf080a50fe94C15EDD0Ce4A9409e046abada96eD` | `0xfa4dcc509b75d22315af71b3f24d3fe6bc8ab16821de98c39e7fe6f5ee603b2f` |
+| `startSeason(1, 0)` | — | `0x8dc0722b8c5c886e6b69d2c3205f27a001aad54aa7a85856a01183332e5ccdf1` |
+
+Etherscan (both verified):
+- Game: https://sepolia.etherscan.io/address/0xF4f15A9C313767513546dD2Fa04878A6B114CbFF
+- Rewards: https://sepolia.etherscan.io/address/0xdf080a50fe94C15EDD0Ce4A9409e046abada96eD
 
 ## Manifest
 
