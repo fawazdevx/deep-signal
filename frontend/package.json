@@ -1,0 +1,38 @@
+{
+  "name": "deep-signal-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "preview": "vite preview",
+    "gen:abi": "node scripts/generate-abi.mjs",
+    "prebuild": "node scripts/generate-abi.mjs",
+    "predev": "node scripts/generate-abi.mjs"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.1",
+    "@fontsource/space-grotesk": "^5.3.1",
+    "@rainbow-me/rainbowkit": "2.2.11",
+    "@tanstack/react-query": "5.108.7",
+    "@zama-fhe/react-sdk": "3.9.2",
+    "@zama-fhe/sdk": "3.9.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.7",
+    "viem": "2.58.10",
+    "wagmi": "3.7.12"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "5.1.2",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3",
+    "vite": "8.4.2"
+  }
+}

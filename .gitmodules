@@ -1,0 +1,6 @@
+[submodule "dependencies/forge-fhevm"]
+	path = dependencies/forge-fhevm
+	url = https://github.com/zama-ai/forge-fhevm
+[submodule "dependencies/openzeppelin-confidential-contracts"]
+	path = dependencies/openzeppelin-confidential-contracts
+	url = https://github.com/OpenZeppelin/openzeppelin-confidential-contracts

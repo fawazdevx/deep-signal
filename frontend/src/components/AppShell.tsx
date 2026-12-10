@@ -1,0 +1,88 @@
+import { useState } from "react";
+import { Link, NavLink, Outlet } from "react-router-dom";
+import { ConnectButton } from "@rainbow-me/rainbowkit";
+import { useAccount, useChainId } from "wagmi";
+import { chainLabel, isSupportedChain } from "../lib/network";
+import { useFhe } from "../encryption/FheContext";
+import { Mark } from "./ui";
+import DevTools from "./DevTools";
+
+const NAV = [
+  { to: "/", label: "Play" },
+  { to: "/lobby", label: "Lobby" },
+  { to: "/leaderboard", label: "Leaderboard" },
+  { to: "/rewards", label: "Rewards" },
+  { to: "/profile", label: "Profile" },
+];
+
+export default function AppShell() {
+  const chainId = useChainId();
+  const { isConnected } = useAccount();
+  const { mode, ready } = useFhe();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [devOpen, setDevOpen] = useState(false);
+  const showDev = import.meta.env.DEV;
+
+  return (
+    <div className="min-h-screen bg-abyss text-ink">
+      {/* One-row header (ISC-01). The not-deployed message lives only in the
+          per-page DeploymentBanner — never again as a second header strip. */}
+      <header className="sticky top-0 z-40 border-b border-stone-light/15 bg-abyss/90 backdrop-blur">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-4">
+          <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label="DEEP SIGNAL home">
+            <Mark />
+            <span className="font-display text-base font-bold tracking-[0.18em] sm:text-lg">DEEP SIGNAL</span>
+          </Link>
+          <nav className="ml-2 hidden items-center gap-1 md:flex" aria-label="Main">
+            {NAV.map((n) => (
+              <NavLink key={n.to} to={n.to}
+                className={({ isActive }) => `rounded-lg px-3 py-2 text-sm font-medium transition ${isActive ? "bg-surface text-egyptian-bright" : "text-muted hover:text-ink"}`}>
+                {n.label}
+              </NavLink>
+            ))}
+          </nav>
+          <div className="ml-auto flex items-center gap-2">
+            <span className={`hidden rounded-full border px-2.5 py-1 text-xs font-medium sm:inline-flex ${isSupportedChain(chainId) ? "border-mint/40 text-mint" : "border-danger/40 text-danger"}`}
+              title={isSupportedChain(chainId) ? "Supported network" : "Unsupported network — switch to Sepolia or Local Anvil"}>
+              {chainLabel(chainId)} · FHE: {mode === "cleartext" ? "Cleartext (local)" : "Relayer (Sepolia)"}
+              {isConnected && !ready ? " — initialising…" : ""}
+            </span>
+            {showDev && (
+              <button type="button" onClick={() => setDevOpen((v) => !v)}
+                className="hidden rounded-full border border-stone-light/30 px-2.5 py-1 text-xs font-medium text-muted hover:text-ink xl:inline-flex"
+                title="Local dev tool: drive the opponent from a second anvil wallet (dev builds only)">
+                Simulate opponent
+              </button>
+            )}
+            <ConnectButton showBalance={false} chainStatus="icon" accountStatus="address" />
+            <button type="button" className="rounded-lg border border-stone-light/25 px-3 py-2 text-sm font-semibold text-ink md:hidden"
+              aria-expanded={menuOpen} aria-label="Toggle navigation" onClick={() => setMenuOpen((v) => !v)}>
+              {menuOpen ? "✕" : "☰"}
+            </button>
+          </div>
+        </div>
+        {menuOpen && (
+          <nav className="border-t border-stone-light/15 px-4 py-2 md:hidden" aria-label="Mobile">
+            {NAV.map((n) => (
+              <NavLink key={n.to} to={n.to} onClick={() => setMenuOpen(false)}
+                className={({ isActive }) => `block rounded-lg px-3 py-2.5 text-sm font-medium ${isActive ? "bg-surface text-egyptian-bright" : "text-muted hover:text-ink"}`}>
+                {n.label}
+              </NavLink>
+            ))}
+            <p className="px-3 py-2 text-xs text-muted">{chainLabel(chainId)} · FHE: {mode === "cleartext" ? "Cleartext (local)" : "Relayer (Sepolia)"}</p>
+          </nav>
+        )}
+      </header>
+      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:py-8">
+        <Outlet />
+      </main>
+      <footer className="border-t border-stone-light/15 px-4 py-6">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-xs text-muted">
+          <span>DEEP SIGNAL — a confidential Battleship on Zama FHEVM. Fleets are encrypted in your browser; only verified results ever appear onchain.</span>
+          <span>Rewards on Sepolia are testnet tokens, not real money.</span>
+        </div>
+      </footer>
+      {showDev && devOpen && <DevTools onClose={() => setDevOpen(false)} />}
+    </div>
+  );
+}

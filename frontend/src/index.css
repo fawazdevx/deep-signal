@@ -1,0 +1,182 @@
+@import "tailwindcss";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+@import "@fontsource/space-grotesk/500.css";
+@import "@fontsource/space-grotesk/600.css";
+@import "@fontsource/space-grotesk/700.css";
+
+/*
+ * DEEP SIGNAL palette — Egyptian blue, stone blue, scarlet red.
+ *
+ * - Egyptian blue #1034A6 is the primary brand colour. It is too dark for
+ *   small text on dark backgrounds (white-on-#1034A6 is 10.18:1, but
+ *   #1034A6-on-dark is ~1.5:1), so text accents, links and focus rings
+ *   use the bright tint #5A86FF (--color-egyptian-bright, 5.77:1 on the
+ *   abyss, 4.3:1 on surface); #1034A6 itself is used for primary button
+ *   fills and hero gradients (white ink text, 10.18:1). The mid tint
+ *   #3D6BFF is kept as --color-egyptian-mid for fills/gradients only,
+ *   never for small text (4.36:1 on the abyss — just under AA normal).
+ * - Stone blue #59788E is the secondary/neutral. Light stone #8AA5B8 is
+ *   muted text and borders; dark stone #2E4A5E is secondary surfaces.
+ * - Scarlet red #FF2400 is danger / hits / attack highlights only, never
+ *   a page background. Small text on dark uses bright scarlet #FF5A3C
+ *   (--color-scarlet-bright); --color-danger is that bright variant so
+ *   error text stays legible, while --color-scarlet is the pure scarlet
+ *   used for solid fills and hit markers. White text on a solid scarlet
+ *   attack button is 3.82:1 — it passes WCAG AA for large/bold text only,
+ *   so scarlet fills are used only for large bold button labels and
+ *   large hit markers, never for small body text.
+ * - Mint #35D69A is kept ONLY where win/success semantics require it
+ *   (confirmed transactions, wins, claimable milestones). Everywhere else
+ *   Egyptian / stone / scarlet dominate.
+ * - Backgrounds are dark Egyptian-blue tinted, keeping the naval
+ *   command-centre feel: abyss #050D24, deep #0A1E46, surface #102A52,
+ *   panel #163868. Ink #F4F7FC stays.
+ *
+ * LAYOUT SYSTEM (UI-IDEAL-STATE.md ISC-06/07) — one scale, used by every
+ * page. Do not invent ad-hoc heading sizes or gaps on a page:
+ * - Type: display (hero h1, clamp), h1 (page titles), h2 (panel titles),
+ *   eyebrow (tracked caps), lede (page intro), body, caption.
+ * - Spacing: page sections stack with gap-6/8; panels pad p-5/p-6;
+ *   card grids gap-3/4. The shell is max-w-6xl; the arena is max-w-7xl.
+ * - Panels: .glass is the standard treatment; .panel-feature adds an
+ *   Egyptian accent edge for the one featured panel per screen;
+ *   .panel-status is the slim status/alert treatment.
+ */
+@theme {
+  --color-abyss: #050d24;
+  --color-deep: #0a1e46;
+  --color-surface: #102a52;
+  --color-panel: #163868;
+  --color-egyptian: #1034a6;
+  --color-egyptian-bright: #5a86ff;
+  --color-egyptian-mid: #3d6bff;
+  --color-egyptian-light: #8fb0ff;
+  --color-stone: #59788e;
+  --color-stone-light: #8aa5b8;
+  --color-stone-dark: #2e4a5e;
+  --color-scarlet: #ff2400;
+  --color-scarlet-bright: #ff5a3c;
+  --color-danger: #ff5a3c;
+  --color-mint: #35d69a;
+  --color-ink: #f4f7fc;
+  --color-muted: #8aa5b8;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --text-display: clamp(2.25rem, 5vw, 3.25rem);
+  --text-page: clamp(1.75rem, 3.5vw, 2.25rem);
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-abyss);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* --- Type scale (use these, not ad-hoc sizes) --- */
+.eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-egyptian-bright);
+}
+.lede {
+  margin-top: 0.5rem;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+.page-title {
+  font-family: var(--font-display);
+  font-size: var(--text-page);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.hero-title {
+  font-family: var(--font-display);
+  font-size: var(--text-display);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+/* --- Layout scale --- */
+.page-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+.section-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* --- Panel treatments (ISC-06) --- */
+.glass {
+  background: color-mix(in srgb, var(--color-surface) 82%, transparent);
+  border: 1px solid rgba(138, 165, 184, 0.18);
+  backdrop-filter: blur(8px);
+}
+.panel-feature {
+  background:
+    linear-gradient(180deg, rgba(16, 52, 166, 0.22), rgba(16, 52, 166, 0.05) 55%),
+    color-mix(in srgb, var(--color-surface) 88%, transparent);
+  border: 1px solid rgba(90, 134, 255, 0.35);
+}
+.panel-status {
+  background: color-mix(in srgb, var(--color-stone-dark) 55%, transparent);
+  border: 1px solid rgba(138, 165, 184, 0.28);
+}
+
+/* Subtle tactical grid texture (used on hero / panels, never on every surface). */
+.grid-texture {
+  background-image:
+    linear-gradient(rgba(61, 107, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(61, 107, 255, 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Egyptian-blue hero wash: deep Egyptian at the top fading into the abyss. */
+.hero-wash {
+  background:
+    radial-gradient(60rem 22rem at 85% -10%, rgba(16, 52, 166, 0.55), transparent 60%),
+    radial-gradient(40rem 18rem at -10% 110%, rgba(89, 120, 142, 0.28), transparent 60%),
+    var(--color-deep);
+}
+
+@keyframes sonar-sweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.sonar-sweep {
+  animation: sonar-sweep 4s linear infinite;
+  transform-origin: center;
+}
+
+@keyframes ping-ring {
+  0% { transform: scale(0.6); opacity: 0.7; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+.ping-ring {
+  animation: ping-ring 2.4s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sonar-sweep, .ping-ring { animation: none; }
+  * { transition-duration: 0.01ms !important; }
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-egyptian-bright);
+  outline-offset: 2px;
+}

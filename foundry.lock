@@ -1,0 +1,8 @@
+{
+  "dependencies/forge-fhevm": {
+    "rev": "eba232440117cf17e0f45be7a337b5dd64a50635"
+  },
+  "dependencies/openzeppelin-confidential-contracts": {
+    "rev": "6edd293165d6dc1fd29fffaa391b370b1888a70d"
+  }
+}
