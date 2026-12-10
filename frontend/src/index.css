@@ -171,42 +171,151 @@ body {
   animation: ping-ring 2.4s ease-out infinite;
 }
 
-/* --- Torpedo firing animation (Battle) ---
- * Pure CSS, palette only: a scarlet torpedo dot streaks diagonally
- * across the target cell, then a splash ring expands from the impact.
- * The cell itself pulses scarlet while the confidential result is
- * being verified, so the player sees the shot land immediately instead
- * of staring at a spinner. */
-@keyframes torpedo-fly {
-  0% { transform: translate(-140%, 90%) scale(0.7); opacity: 0; }
-  25% { opacity: 1; }
-  70% { transform: translate(0%, 0%) scale(1); opacity: 1; }
-  100% { transform: translate(10%, -10%) scale(1.1); opacity: 0; }
-}
-.torpedo-dot {
+/* --- Missile launch + explosion (Battle) ---
+ * Pure CSS, palette only: on confirm, a scarlet missile launches from
+ * below the board and arcs up to the target cell (smoke trail, impact
+ * flash), then the cell pulses scarlet while the confidential result is
+ * being verified. NOTHING about hit/miss is shown until the contract
+ * verifies it: only then does the explosion burst — a fireball with
+ * shockwave rings and debris for a destroyed ship, a stone-blue water
+ * plume for a miss — plus the verdict banner in Battle.tsx.
+ * The overlay covers exactly the cells region (30px label/header
+ * offset), so positions are grid percentages, no DOM measurement. */
+.missile-overlay {
   position: absolute;
-  left: 50%; top: 50%;
-  width: 10px; height: 10px;
-  margin: -5px 0 0 -5px;
-  border-radius: 9999px;
-  background: var(--color-scarlet);
-  box-shadow: 0 0 12px 2px rgba(255, 36, 0, 0.8);
-  animation: torpedo-fly 0.9s ease-in infinite;
+  left: 30px; top: 30px; right: 0; bottom: 0;
+  pointer-events: none;
+  z-index: 5;
 }
-@keyframes splash-ring {
-  0% { transform: scale(0.2); opacity: 0.9; }
-  100% { transform: scale(1.6); opacity: 0; }
-}
-.splash-ring {
+.missile-flight {
   position: absolute;
-  inset: 15%;
-  border: 2px solid var(--color-scarlet-bright);
-  border-radius: 9999px;
-  animation: splash-ring 1.1s ease-out 0.7s infinite;
+  width: 0; height: 0;
+  transform: translate(-50%, -50%);
+  animation: missile-fly 1s cubic-bezier(0.35, 0.1, 0.3, 1) both;
 }
-.splash-ring-2 {
-  animation-delay: 1.1s;
+@keyframes missile-fly {
+  0% { transform: translate(calc(-50% - 90px), calc(-50% + 150px)) rotate(-32deg); opacity: 0; }
+  12% { opacity: 1; }
+  55% { transform: translate(calc(-50% - 34px), calc(-50% + 62px)) rotate(-16deg); opacity: 1; }
+  88% { transform: translate(calc(-50% - 6px), calc(-50% + 6px)) rotate(4deg); opacity: 1; }
+  100% { transform: translate(-50%, -50%) rotate(6deg); opacity: 0; }
+}
+.missile-body {
+  position: absolute;
+  left: -5px; top: -15px;
+  width: 10px; height: 26px;
+  background: linear-gradient(180deg, var(--color-scarlet-bright), var(--color-scarlet) 60%, #7a0e00);
+  clip-path: polygon(50% 0, 100% 32%, 100% 100%, 0 100%, 0 32%);
+  filter: drop-shadow(0 0 8px rgba(255, 36, 0, 0.8));
+}
+.missile-flame {
+  position: absolute;
+  left: 50%; top: 100%;
+  width: 8px; height: 14px;
+  margin-left: -4px;
+  background: linear-gradient(180deg, #fff7d6, var(--color-scarlet-bright) 55%, transparent);
+  clip-path: polygon(50% 100%, 0 0, 100% 0);
+  animation: missile-flame-flicker 0.12s ease-in-out infinite alternate;
+}
+@keyframes missile-flame-flicker {
+  from { transform: scaleY(0.8); opacity: 0.85; }
+  to { transform: scaleY(1.25); opacity: 1; }
+}
+.missile-smoke {
+  position: absolute;
+  left: -7px; top: 12px;
+  width: 14px; height: 74px;
+  background: linear-gradient(180deg, rgba(138, 165, 184, 0.55), rgba(138, 165, 184, 0));
+  filter: blur(3px);
+  border-radius: 9999px;
+}
+.missile-impact {
+  position: absolute;
+  left: -17px; top: -17px;
+  width: 34px; height: 34px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #ffffff 0%, var(--color-scarlet-bright) 45%, rgba(255, 36, 0, 0) 72%);
+  animation: missile-impact 0.5s ease-out 0.9s both;
+}
+@keyframes missile-impact {
+  0% { transform: scale(0.2); opacity: 0.95; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+.firing-glow {
+  background: radial-gradient(circle, rgba(255, 36, 0, 0.35), rgba(255, 36, 0, 0) 70%);
+}
+
+/* Explosion burst on the verified target cell. */
+.explosion-burst {
+  position: absolute;
+  width: 0; height: 0;
+  transform: translate(-50%, -50%);
+}
+.explosion-fireball {
+  position: absolute;
+  left: -42px; top: -42px;
+  width: 84px; height: 84px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #fff7d6 0%, var(--color-scarlet-bright) 35%, var(--color-scarlet) 62%, rgba(255, 36, 0, 0) 75%);
+  animation: explosion-fireball 1.4s ease-out both;
+}
+@keyframes explosion-fireball {
+  0% { transform: scale(0.2); opacity: 1; }
+  35% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(0.9); opacity: 0; }
+}
+.explosion-ring {
+  position: absolute;
+  left: -24px; top: -24px;
+  width: 48px; height: 48px;
+  border: 3px solid var(--color-scarlet-bright);
+  border-radius: 9999px;
+  animation: explosion-ring 0.9s ease-out 0.1s both;
+}
+.explosion-ring-2 {
+  animation-delay: 0.3s;
   border-color: var(--color-egyptian-bright);
+}
+@keyframes explosion-ring {
+  0% { transform: scale(0.3); opacity: 0.95; }
+  100% { transform: scale(3); opacity: 0; }
+}
+.explosion-debris {
+  position: absolute;
+  left: -3px; top: -3px;
+  width: 7px; height: 7px;
+  background: var(--color-scarlet);
+  border-radius: 1px;
+  animation: explosion-debris 0.8s ease-out 0.05s both;
+}
+.explosion-droplet {
+  background: var(--color-egyptian-light);
+  border-radius: 9999px;
+}
+@keyframes explosion-debris {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--dx, 30px), var(--dy, -30px)) rotate(220deg); opacity: 0; }
+}
+.explosion-plume {
+  position: absolute;
+  left: -30px; top: -30px;
+  width: 60px; height: 60px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(143, 176, 255, 0.9) 0%, rgba(16, 52, 166, 0.55) 55%, rgba(16, 52, 166, 0) 75%);
+  animation: explosion-fireball 1.1s ease-out both;
+}
+.explosion-ring-plume {
+  border-color: var(--color-egyptian-light);
+}
+@keyframes board-shake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-2px, 1px); }
+  40% { transform: translate(2px, -1px); }
+  60% { transform: translate(-1px, -1px); }
+  80% { transform: translate(1px, 1px); }
+}
+.board-shake {
+  animation: board-shake 0.45s ease-in-out both;
 }
 @keyframes firing-pulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(255, 36, 0, 0.55); }
@@ -216,6 +325,9 @@ body {
   border-color: var(--color-scarlet-bright) !important;
   background: rgba(255, 36, 0, 0.25) !important;
   animation: firing-pulse 1.2s ease-out infinite;
+}
+.explosion-cell {
+  border-color: var(--color-scarlet-bright) !important;
 }
 
 /* --- 3D board (Battle) ---
@@ -287,7 +399,10 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .sonar-sweep, .ping-ring { animation: none; }
-  .torpedo-dot, .splash-ring, .firing-cell, .sonar-ping-cell { animation: none; }
+  .missile-flight, .missile-impact, .missile-flame, .explosion-fireball, .explosion-ring, .explosion-debris, .explosion-plume, .board-shake, .firing-cell, .sonar-ping-cell { animation: none; }
+  /* Reduced motion: no flight or explosion — the static verdict banner
+   * in Battle.tsx is the only result feedback. */
+  .missile-flight, .explosion-burst { display: none; }
   /* Reduced motion falls back to the flat 2D board. */
   .board-grid-3d { transform: rotateX(0deg); transition: none; }
   .board-cell-3d { transform: none; box-shadow: none; }

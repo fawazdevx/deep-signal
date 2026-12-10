@@ -84,6 +84,40 @@ function AttackProgress({
   );
 }
 
+/** Verdict banner — shown ONLY once the contract has verified the
+ *  attack (AttackRevealed event). A hit means that ship is destroyed
+ *  (1 cell = 1 ship); a miss means no ship was there. */
+function VerdictBanner({
+  explosion, coord, hitsSunk,
+}: {
+  explosion: { coord: number; hit: boolean; winning: boolean };
+  coord: number;
+  hitsSunk: number;
+}) {
+  if (explosion.hit) {
+    return (
+      <div role="status" aria-live="polite" className="mt-4 rounded-xl border border-scarlet/60 bg-scarlet/15 px-4 py-3">
+        <p className="font-display text-lg font-bold tracking-wide text-scarlet-bright">
+          SHIP DESTROYED{explosion.winning ? " — that's all 3 enemy ships!" : ""}
+        </p>
+        <p className="mt-1 text-sm text-ink">
+          {explosion.winning
+            ? "You sank the last enemy ship. Match won."
+            : `Direct hit on ${coordLabel(coord)} — one enemy ship down. ${hitsSunk} of 3 sunk.`}
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div role="status" aria-live="polite" className="mt-4 rounded-xl border border-stone-light/40 bg-deep px-4 py-3">
+      <p className="font-display text-lg font-bold tracking-wide text-stone-light">MISS — no ship there</p>
+      <p className="mt-1 text-sm text-muted">
+        Your missile hit open water at {coordLabel(coord)}. The sea keeps its secrets.
+      </p>
+    </div>
+  );
+}
+
 export default function Battle() {
   const { id } = useParams();
   const matchId = id ? BigInt(id) : null;
@@ -106,11 +140,16 @@ export default function Battle() {
   const [sonarError, setSonarError] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
   // Attack feedback: the cell being fired on, when the shot was fired, and
-  // the row being sonar-scanned — drives the torpedo animation, the sonar
+  // the row being sonar-scanned — drives the missile animation, the sonar
   // ripple, the step-by-step progress, and the elapsed timer.
   const [firedCoord, setFiredCoord] = useState<number | null>(null);
   const [firedAt, setFiredAt] = useState<number | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
+  // Verified explosion + verdict: set ONLY when the fired attack appears
+  // in verified history (AttackRevealed). Never from the missile flight
+  // alone — the UI must never show a hit/miss before the contract does.
+  const [explosion, setExplosion] = useState<{ coord: number; hit: boolean; winning: boolean } | null>(null);
+  const explosionKeyRef = useRef<string | null>(null);
   const [sonarPingRow, setSonarPingRow] = useState<number | null>(null);
   // 2D / 3D board view, default 3D, remembered per browser.
   const [boardMode, setBoardMode] = useState<"2d" | "3d">(() =>
@@ -180,25 +219,46 @@ export default function Battle() {
 
   // Reset the stuck "computing" phase once the attack result is known:
   // either the verified attack lands in history, or the pending flag
-  // clears. Keep the progress display up for a few seconds after the
-  // reveal so the player sees the final step, then clear it.
+  // clears. Keep the progress display, explosion and verdict up for a
+  // few seconds after the reveal so the player sees the final step,
+  // then clear them. The clear timer is created once per verified
+  // attack (ref-guarded): the 4s history polling re-runs this effect
+  // and must not restart the 6s window.
+  const clearTimerRef = useRef<number | null>(null);
   useEffect(() => {
     const wasPending = prevAttackPendingRef.current;
     prevAttackPendingRef.current = data.attackPending;
     if (firedCoord === null) return;
-    const revealed = attacks.some(
+    const revealedAttack = attacks.find(
       (a) => a.coord === firedCoord && address && a.attacker.toLowerCase() === address.toLowerCase(),
     );
+    const revealed = Boolean(revealedAttack);
     if (revealed || (wasPending && !data.attackPending)) {
       actionsRef.current.resetPhase();
     }
-    if (!revealed) return;
-    const t = window.setTimeout(() => {
-      setFiredCoord(null);
-      setFiredAt(null);
-      actionsRef.current.resetPhase();
-    }, 6000);
-    return () => window.clearTimeout(t);
+    if (!revealed || !revealedAttack) return;
+    const key = `${firedCoord}:${revealedAttack.txHash}`;
+    if (explosionKeyRef.current !== key) {
+      explosionKeyRef.current = key;
+      const myHitCount = attacks.filter(
+        (a) => a.hit && address && a.attacker.toLowerCase() === address.toLowerCase(),
+      ).length;
+      setExplosion({
+        coord: firedCoord,
+        hit: revealedAttack.hit,
+        winning: revealedAttack.hit && myHitCount >= 3,
+      });
+    }
+    if (clearTimerRef.current === null) {
+      clearTimerRef.current = window.setTimeout(() => {
+        clearTimerRef.current = null;
+        setFiredCoord(null);
+        setFiredAt(null);
+        setExplosion(null);
+        explosionKeyRef.current = null;
+        actionsRef.current.resetPhase();
+      }, 6000);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firedCoord, data.attackPending, attacks, address]);
 
@@ -262,7 +322,7 @@ export default function Battle() {
     if (selected === null || !matchId) return;
     const coord = selected;
     setConfirming(false);
-    // Fire immediately in the UI: torpedo animation + progress steps start
+    // Fire immediately in the UI: missile animation + progress steps start
     // now, not after the (slow) confidential round-trip finishes.
     setFiredCoord(coord);
     setFiredAt(Date.now());
@@ -491,9 +551,17 @@ export default function Battle() {
               ariaLabel="Enemy waters board"
               disabledReason={attackDisabledReason ?? undefined}
               firingCoord={firedCoord}
+              explosion={explosion}
               pingRow={sonarPingRow}
               mode={boardMode}
             />
+            {explosion && firedCoord !== null && (
+              <VerdictBanner
+                explosion={explosion}
+                coord={firedCoord}
+                hitsSunk={myAttacks.filter((a) => a.hit).length}
+              />
+            )}
             <div className="mt-4 flex flex-wrap items-center gap-3">
               {/* One scarlet CTA at a time (ISC-05): the Attack button hides
                   while its confirm dialog is open. */}
