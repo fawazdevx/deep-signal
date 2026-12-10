@@ -12,16 +12,18 @@ import { SEPOLIA_CHAIN_ID } from "../lib/network";
 export function buildZamaConfig(
   chainId: number,
   publicClient: PublicClient,
-  walletClient?: WalletClient,
+  // Required, not optional: @zama-fhe/sdk 3.9.2's createConfig reads
+  // walletClient.account in its constructor, so passing undefined
+  // crashes the whole app on mount with
+  // "Cannot read properties of undefined (reading 'account')".
+  // Callers must only build the config once a wallet is connected.
+  walletClient: WalletClient,
 ): ZamaConfig {
   const fheChain = chainId === SEPOLIA_CHAIN_ID ? sepoliaFhe : anvil;
   return createConfig({
     chains: [fheChain],
     publicClient,
-    // Wallet client is only needed for signing (user decryption permits).
-    // Public decryption and encryption work without it; the cast keeps the
-    // config buildable before a wallet connects.
-    walletClient: walletClient as WalletClient,
+    walletClient,
     relayers: {
       [chainId]: chainId === SEPOLIA_CHAIN_ID ? web() : cleartext(),
     },

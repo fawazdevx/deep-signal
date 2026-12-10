@@ -30,7 +30,7 @@ const sdkByChain = new Map<number, ZamaSDK>();
 export function getZamaSdk(
   chainId: number,
   publicClient: PublicClient,
-  walletClient?: WalletClient,
+  walletClient: WalletClient,
 ): ZamaSDK {
   const cached = sdkByChain.get(chainId);
   if (cached) return cached;

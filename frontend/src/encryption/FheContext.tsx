@@ -29,9 +29,9 @@ export function FheProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setSdk(null);
     setError(null);
-    if (!publicClient || !address) return;
+    if (!publicClient || !address || !walletClient) return;
     try {
-      const instance = getZamaSdk(chainId, publicClient, walletClient ?? undefined);
+      const instance = getZamaSdk(chainId, publicClient, walletClient);
       setSdk(instance);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to initialise the FHE SDK.");

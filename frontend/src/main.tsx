@@ -28,7 +28,10 @@ function ZamaRoot({ children }: { children: ReactNode }) {
   const publicClient = usePublicClient();
   const { data: walletClient } = useWalletClient();
   const config = useMemo(
-    () => (publicClient ? buildZamaConfig(chainId, publicClient, walletClient ?? undefined) : null),
+    () =>
+      publicClient && walletClient
+        ? buildZamaConfig(chainId, publicClient, walletClient)
+        : null,
     [chainId, publicClient, walletClient],
   );
   if (!config) return <>{children}</>;
