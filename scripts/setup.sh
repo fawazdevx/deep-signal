@@ -39,7 +39,25 @@ echo "== Installing Soldeer dependencies =="
 forge soldeer install
 
 echo "== Initialising git submodules (forge-fhevm, openzeppelin-confidential-contracts) =="
-git submodule update --init
+git submodule update --init 2>/dev/null || true
+
+# Snapshot-push repair: the GitHub snapshot contains .gitmodules but
+# NOT the submodule gitlinks, so a fresh clone has no submodule entries
+# and `git submodule update` is a silent no-op. If the submodule
+# checkouts are missing, re-add them at the pinned revisions.
+if [ ! -f dependencies/forge-fhevm/foundry.toml ]; then
+  echo "[repair] dependencies/forge-fhevm missing - re-adding submodule"
+  rm -rf dependencies/forge-fhevm
+  git submodule add https://github.com/zama-ai/forge-fhevm dependencies/forge-fhevm
+  git -C dependencies/forge-fhevm checkout eba232440117cf17e0f45be7a337b5dd64a50635
+fi
+if [ ! -f dependencies/openzeppelin-confidential-contracts/foundry.toml ]; then
+  echo "[repair] dependencies/openzeppelin-confidential-contracts missing - re-adding submodule"
+  rm -rf dependencies/openzeppelin-confidential-contracts
+  git submodule add https://github.com/OpenZeppelin/openzeppelin-confidential-contracts dependencies/openzeppelin-confidential-contracts
+  git -C dependencies/openzeppelin-confidential-contracts checkout 6edd293165d6dc1fd29fffaa391b370b1888a70d
+fi
+git submodule update --init 2>/dev/null || true
 
 echo "== Setup complete =="
 echo "Next steps:"
