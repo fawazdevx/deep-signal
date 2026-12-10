@@ -328,12 +328,14 @@ export default function Battle() {
     if (selected === null || !matchId) return;
     const coord = selected;
     setConfirming(false);
-    // Fire immediately in the UI: missile animation + progress steps start
-    // now, not after the (slow) confidential round-trip finishes.
+    setSelected(null);
+    const hash = await actions.attack(matchId, coord);
+    if (!hash) return;
+    // Missile flies only once the shot is actually submitted. Before this
+    // fix it started on the confirm click, while the wallet popup was
+    // still open — the 1s flight finished before the user ever saw it.
     setFiredCoord(coord);
     setFiredAt(Date.now());
-    setSelected(null);
-    await actions.attack(matchId, coord);
   };
 
   const doSonar = async (row: number) => {

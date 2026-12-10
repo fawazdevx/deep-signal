@@ -30,9 +30,9 @@ export const BRONZE_MAX_RATING = 1200;
 
 /** First block with DEEP SIGNAL contracts, per chain. Public Sepolia RPCs
  *  reject getLogs from block 0, so every log query must start here, not 0n.
- *  Sepolia: deployment block 12310683 (2026-12-10). Local Anvil: 0. */
+ *  Sepolia: v2 redeployment block 12311326 (2026-12-10). Local Anvil: 0. */
 export const DEPLOY_BLOCK_BY_CHAIN: Record<number, bigint> = {
-  [SEPOLIA_CHAIN_ID]: 12310683n,
+  [SEPOLIA_CHAIN_ID]: 12311326n,
   [LOCAL_CHAIN_ID]: 0n,
 };
 

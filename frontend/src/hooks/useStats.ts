@@ -88,29 +88,38 @@ export function useAttackHistory(matchId: bigint | null) {
   useEffect(() => {
     let cancelled = false;
     if (!game || !publicClient || !matchId) { setEvents([]); return; }
-    setLoading(true);
-    publicClient
-      .getLogs({
-        address: game,
-        event: ATTACK_REVEALED_EVENT,
-        args: { matchId },
-        fromBlock: deployBlockFor(chainId),
-      })
-      .then((logs) => {
-        if (cancelled) return;
-        setEvents(
-          logs.map((l) => ({
-            attacker: (l.args.attacker as Address) ?? "0x0000000000000000000000000000000000000000",
-            coord: Number(l.args.coord ?? 0),
-            hit: Boolean(l.args.hit),
-            txHash: l.transactionHash,
-            blockNumber: l.blockNumber,
-          })),
-        );
-      })
-      .catch(() => { if (!cancelled) setEvents([]); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+    // Poll getLogs on the same 4s cadence as useMatch. Before this fix the
+    // logs were fetched ONCE on mount, so after a reveal confirmed the
+    // board never marked the hit/miss, the explosion never burst and the
+    // verdict banner never appeared until a full page reload.
+    const fetchLogs = () => {
+      if (!game || !publicClient || !matchId) return;
+      setLoading(true);
+      publicClient
+        .getLogs({
+          address: game,
+          event: ATTACK_REVEALED_EVENT,
+          args: { matchId },
+          fromBlock: deployBlockFor(chainId),
+        })
+        .then((logs) => {
+          if (cancelled) return;
+          setEvents(
+            logs.map((l) => ({
+              attacker: (l.args.attacker as Address) ?? "0x0000000000000000000000000000000000000000",
+              coord: Number(l.args.coord ?? 0),
+              hit: Boolean(l.args.hit),
+              txHash: l.transactionHash,
+              blockNumber: l.blockNumber,
+            })),
+          );
+        })
+        .catch(() => { if (!cancelled) setEvents([]); })
+        .finally(() => { if (!cancelled) setLoading(false); });
+    };
+    fetchLogs();
+    const t = window.setInterval(fetchLogs, 4000);
+    return () => { cancelled = true; window.clearInterval(t); };
   }, [game, publicClient, matchId, chainId]);
   return { events, loading };
 }

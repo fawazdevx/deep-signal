@@ -250,8 +250,13 @@ export function useRelayerFinalizer(matchId: bigint | null, data: MatchData): Fi
         setLastTxHash(hash);
         await publicClient.waitForTransactionReceipt({ hash });
       } else if (kind === "fleet-validation" && data.match) {
-        // Finalize whichever player's validation is pending.
-        for (const idx of [0, 1] as const) {
+        // Finalize only MY OWN fleet validation. Before this fix the
+        // finalizer looped both players, so both browsers raced to submit
+        // the same finalize transactions — duplicate wallet popups, and
+        // the loser's transaction reverted. A spectator (myIndex null)
+        // using manual "Verify now" still finalizes both.
+        const indexes = data.myIndex !== null ? [data.myIndex] as const : ([0, 1] as const);
+        for (const idx of indexes) {
           if (!data.fleetValidationPending[idx]) continue;
           const player = idx === 0 ? data.match.player0 : data.match.player1;
           const handle = await publicClient.readContract({
@@ -286,6 +291,22 @@ export function useRelayerFinalizer(matchId: bigint | null, data: MatchData): Fi
 
   useEffect(() => {
     if (!autoFinalize || !ready || data.pendingKind === "none") return;
+    // Auto-finalize only what THIS wallet is responsible for. Before this
+    // fix every open browser (both players) auto-submitted the same
+    // finalize/reveal transaction: two wallet popups for one job, the
+    // loser's tx reverting, and the reveal looking slower than it is.
+    // The other player can still finalize manually with "Verify now".
+    const kind = data.pendingKind;
+    const me = address?.toLowerCase();
+    const responsible =
+      kind === "attack"
+        ? Boolean(data.pendingAttack && me && data.pendingAttack.attacker.toLowerCase() === me)
+        : kind === "starter"
+          ? Boolean(data.match && me && data.match.player0.toLowerCase() === me)
+          : kind === "fleet-validation"
+            ? data.myIndex !== null && Boolean(data.fleetValidationPending[data.myIndex])
+            : false;
+    if (!responsible) return;
     const key = `${matchId}:${data.pendingKind}:${data.pendingAttack?.handle ?? data.starterHandle ?? ""}`;
     if (attemptedRef.current === key) return;
     const t = setTimeout(() => void finalizePending(), 1200);
