@@ -2,6 +2,7 @@
 pragma solidity ^0.8.27;
 
 import {FhevmTest} from "forge-fhevm/FhevmTest.sol";
+import {Vm} from "forge-std/Vm.sol";
 import {DeepSignalGame} from "../src/DeepSignalGame.sol";
 import {ebool, euint8, externalEuint8} from "encrypted-types/EncryptedTypes.sol";
 
@@ -563,5 +564,133 @@ contract DeepSignalGameTest is FhevmTest {
         assertEq(game.getPlayerStats(w2).wins, 1);
         assertEq(game.getPlayerStats(alice).games, 2);
         assertEq(game.getPlayerStats(bob).games, 2);
+    }
+
+    // ------------------------------------------------------------------------
+    // Security checks (added 2026-12-10, docs/security-checks.md)
+    // ------------------------------------------------------------------------
+    /// @dev SONAR must not consume the attacker's turn: same player must
+    ///      still be able to attack afterwards, with attacksUsed unchanged.
+    function test_sonarDoesNotConsumeTurn() public {
+        (uint256 matchId,) = _startMatch(true);
+        address attacker = _turnPlayer(matchId);
+        (,,,,,,,,, uint8[2] memory attacksBefore,,) = game.getMatch(matchId);
+        vm.prank(attacker);
+        game.useSonar(matchId, 0);
+        assertEq(_turnPlayer(matchId), attacker);
+        (,,,,,,,,, uint8[2] memory attacksAfter,,) = game.getMatch(matchId);
+        assertEq(attacksAfter[0], attacksBefore[0]);
+        assertEq(attacksAfter[1], attacksBefore[1]);
+        // The same player can still attack on this turn.
+        uint8[3] memory enemyFleet = attacker == alice ? bobFleet : aliceFleet;
+        bool hit = _attackAndReveal(matchId, attacker, enemyFleet[0]);
+        assertTrue(hit);
+    }
+
+    /// @dev No 32-byte word anywhere in the recorded logs (or in revert data)
+    ///      may equal the ABI encoding of a fleet coordinate. Attack coords
+    ///      are public by design, so the fleets here use coords that no
+    ///      attack in this test ever targets.
+    function _assertNoCoordWord(bytes memory data, uint8[6] memory coords) internal pure {
+        if (data.length < 32) return;
+        for (uint256 o = 0; o + 32 <= data.length; o++) {
+            bytes32 word;
+            assembly {
+                word := mload(add(add(data, 0x20), o))
+            }
+            for (uint8 i = 0; i < 6; i++) {
+                assertTrue(word != bytes32(uint256(coords[i])), "plaintext fleet coordinate leaked");
+            }
+        }
+    }
+
+    function test_noPlaintextFleetCoordinateInEventsOrReverts() public {
+        uint8[3] memory fleetA = [uint8(7), 13, 23];
+        uint8[3] memory fleetB = [uint8(3), 9, 19];
+        uint8[6] memory allCoords = [uint8(7), 13, 23, 3, 9, 19];
+        vm.recordLogs();
+        vm.prank(alice);
+        uint256 matchId = game.createMatch(true);
+        vm.prank(bob);
+        game.joinMatch(matchId);
+        _deployFleet(matchId, alice, fleetA);
+        _deployFleet(matchId, bob, fleetB);
+        _finalizeValidation(matchId, alice, 0);
+        _finalizeValidation(matchId, bob, 1);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        assertGt(logs.length, 0);
+        for (uint256 i = 0; i < logs.length; i++) {
+            _assertNoCoordWord(logs[i].data, allCoords);
+            for (uint256 t = 0; t < logs[i].topics.length; t++) {
+                _assertNoCoordWord(abi.encode(logs[i].topics[t]), allCoords);
+            }
+        }
+
+        // Revert data: repeat-attacking a coord must not leak fleet coords.
+        _finalizeStarter(matchId);
+        address attacker = _turnPlayer(matchId);
+        _attackAndReveal(matchId, attacker, 12); // miss, coord 12 is public
+        _attackAndReveal(matchId, _turnPlayer(matchId), 14); // other player misses
+        vm.prank(attacker);
+        try game.attack(matchId, 12) {
+            fail("repeat attack should have reverted");
+        } catch (bytes memory reason) {
+            // Must be AlreadyAttacked, and must not contain a fleet coord.
+            assertEq(bytes4(reason), DeepSignalGame.AlreadyAttacked.selector);
+            _assertNoCoordWord(reason, allCoords);
+        }
+    }
+
+    /// @dev A KMS proof built for match A's fleet-validation handle must not
+    ///      finalise match B's validation (handles differ per match).
+    function test_finalizeValidationProofCannotReplayAcrossMatches() public {
+        vm.prank(alice);
+        uint256 matchA = game.createMatch(true);
+        vm.prank(bob);
+        game.joinMatch(matchA);
+        vm.prank(alice);
+        uint256 matchB = game.createMatch(true);
+        vm.prank(bob);
+        game.joinMatch(matchB);
+        _deployFleet(matchA, alice, aliceFleet);
+        _deployFleet(matchB, alice, aliceFleet);
+        bytes32 handleA = game.getFleetValidationHandle(matchA, 0);
+        bool validA = decrypt(ebool.wrap(handleA));
+        bytes memory proofA = buildDecryptionProof(handleA, abi.encode(validA));
+        vm.expectRevert();
+        game.finalizeFleetValidation(matchB, alice, validA, proofA);
+        assertTrue(game.fleetValidationPending(matchB, 0));
+    }
+
+    /// @dev Finalising the same validation twice must revert: the pending
+    ///      flag is cleared by the first successful finalise.
+    function test_finalizeValidationProofCannotReplayTwice() public {
+        vm.prank(alice);
+        uint256 matchId = game.createMatch(true);
+        vm.prank(bob);
+        game.joinMatch(matchId);
+        _deployFleet(matchId, alice, aliceFleet);
+        bytes32 handle = game.getFleetValidationHandle(matchId, 0);
+        bool valid = decrypt(ebool.wrap(handle));
+        bytes memory proof = buildDecryptionProof(handle, abi.encode(valid));
+        game.finalizeFleetValidation(matchId, alice, valid, proof);
+        vm.expectRevert(abi.encodeWithSelector(DeepSignalGame.NoFleetValidationPending.selector, matchId));
+        game.finalizeFleetValidation(matchId, alice, valid, proof);
+    }
+
+    /// @dev Out-of-turn attacks revert; a repeat attack on an already
+    ///      attacked coord reverts on the attacker's next turn.
+    function test_outOfTurnAndRepeatAttacksRevert() public {
+        (uint256 matchId, uint8 starter) = _startMatch(true);
+        address notTurn = starter == 0 ? bob : alice;
+        vm.prank(notTurn);
+        vm.expectRevert(abi.encodeWithSelector(DeepSignalGame.NotYourTurn.selector, matchId, notTurn));
+        game.attack(matchId, 12);
+        address attacker = _turnPlayer(matchId);
+        _attackAndReveal(matchId, attacker, 12);
+        _attackAndReveal(matchId, _turnPlayer(matchId), 13);
+        vm.prank(attacker);
+        vm.expectRevert(abi.encodeWithSelector(DeepSignalGame.AlreadyAttacked.selector, matchId, 12));
+        game.attack(matchId, 12);
     }
 }

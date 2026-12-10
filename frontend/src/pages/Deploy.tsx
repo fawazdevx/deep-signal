@@ -113,7 +113,7 @@ export default function Deploy() {
         </Panel>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-          <Panel title="Place 3 ships" subtitle="Tap 3 different cells. You can move them until you confirm.">
+          <Panel tourId="deploy-board" title="Place 3 ships" subtitle="Tap 3 different cells. You can move them until you confirm.">
             <Board cells={cells} onSelect={toggle} ariaLabel="Fleet deployment board" interactive />
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Button variant="secondary" onClick={() => setSelected(randomFleet())}>Random placement</Button>

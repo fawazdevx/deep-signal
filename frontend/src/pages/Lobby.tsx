@@ -33,7 +33,7 @@ export default function Lobby() {
       {!game && <DeploymentBanner chainId={chainId} />}
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Panel tone="feature" title="Create a match" subtitle="You are player 0. Your opponent joins with the match reference.">
+        <Panel tourId="lobby-create" tone="feature" title="Create a match" subtitle="You are player 0. Your opponent joins with the match reference.">
           <div className="space-y-4">
             <div role="group" aria-label="Match mode" className="grid grid-cols-2 gap-2">
               {([{ v: false, label: "Practice", hint: "No XP · no rating" }, { v: true, label: "Ranked", hint: "XP + rating" }] as const).map((m) => (
@@ -68,7 +68,7 @@ export default function Lobby() {
           </div>
         </Panel>
 
-        <Panel title="Join a match" subtitle="Enter the match reference your opponent shared.">
+        <Panel tourId="lobby-join" title="Join a match" subtitle="Enter the match reference your opponent shared.">
           <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (joinId) navigate(`/match/${joinId}`); }}>
             <label className="block">
               <span className="text-sm text-muted">Match ID</span>

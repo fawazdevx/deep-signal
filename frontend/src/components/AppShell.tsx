@@ -5,6 +5,7 @@ import { useAccount, useChainId } from "wagmi";
 import { chainLabel, isSupportedChain } from "../lib/network";
 import { useFhe } from "../encryption/FheContext";
 import { Mark } from "./ui";
+import { useTour } from "./Tour";
 import DevTools from "./DevTools";
 
 const NAV = [
@@ -19,6 +20,7 @@ export default function AppShell() {
   const chainId = useChainId();
   const { isConnected } = useAccount();
   const { mode, ready } = useFhe();
+  const { startTour } = useTour();
   const [menuOpen, setMenuOpen] = useState(false);
   const [devOpen, setDevOpen] = useState(false);
   const showDev = import.meta.env.DEV;
@@ -47,6 +49,11 @@ export default function AppShell() {
               {chainLabel(chainId)} · FHE: {mode === "cleartext" ? "Cleartext (local)" : "Relayer (Sepolia)"}
               {isConnected && !ready ? " — initialising…" : ""}
             </span>
+            <button type="button" onClick={startTour}
+              className="hidden rounded-full border border-egyptian-bright/50 px-2.5 py-1 text-xs font-medium text-egyptian-bright hover:bg-egyptian/10 sm:inline-flex"
+              title="Step-by-step tour of the game">
+              How to play
+            </button>
             {showDev && (
               <button type="button" onClick={() => setDevOpen((v) => !v)}
                 className="hidden rounded-full border border-stone-light/30 px-2.5 py-1 text-xs font-medium text-muted hover:text-ink xl:inline-flex"
@@ -70,6 +77,10 @@ export default function AppShell() {
               </NavLink>
             ))}
             <p className="px-3 py-2 text-xs text-muted">{chainLabel(chainId)} · FHE: {mode === "cleartext" ? "Cleartext (local)" : "Relayer (Sepolia)"}</p>
+            <button type="button" onClick={() => { setMenuOpen(false); startTour(); }}
+              className="block w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-egyptian-bright hover:bg-egyptian/10">
+              How to play — take the tour
+            </button>
           </nav>
         )}
       </header>

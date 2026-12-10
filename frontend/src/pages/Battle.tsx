@@ -1,7 +1,7 @@
 // Battle Arena: own-fleet board + enemy-waters board, attack flow, SONAR,
 // verified-only history, and the results view. Nothing here is shown as fact
 // until the contract has verified it (AttackRevealed events / match state).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAccount, useChainId, usePublicClient } from "wagmi";
 import { Board, cellsFromAttacks, cellsFromCoords } from "../components/Board";
@@ -14,8 +14,75 @@ import { useFleetStore } from "../game/FleetContext";
 import { useFhe } from "../encryption/FheContext";
 import { userDecryptUint } from "../encryption/fhe";
 import { addressesFor } from "../lib/network";
+import { friendlyError, sanitizeErrorText } from "../lib/errors";
 import { GAME_ABI } from "../contracts/generated";
 import { coordLabel, shortAddress, xpForOutcome, type Address } from "../types/game";
+
+/** Step-by-step attack progress. The real wait is three separate hops
+ *  (fire tx → relayer/KMS public-decrypt → reveal tx), so one spinner
+ *  for 30–60s feels frozen. Each step lights up as its hop runs, with
+ *  elapsed time so the player can see progress is happening. */
+function AttackProgress({
+  coord, elapsedSec, attackPending, verifying, finalizerConfirmed, revealed, resultHit,
+}: {
+  coord: number; elapsedSec: number; attackPending: boolean; verifying: boolean;
+  finalizerConfirmed: boolean; revealed: boolean; resultHit: boolean | null;
+}) {
+  const steps: { label: string; detail: string; state: "done" | "current" | "todo" }[] = [
+    {
+      label: "Fired — transaction submitted",
+      detail: "Your shot is onchain.",
+      state: "done",
+    },
+    {
+      label: "Relayer decrypting the confidential result",
+      detail: "The relayer asks the KMS to decrypt the hit/miss — only the result is revealed, never the fleet.",
+      state: revealed || verifying || finalizerConfirmed ? "done" : attackPending ? "current" : "current",
+    },
+    {
+      label: "Verifying onchain",
+      detail: "The reveal transaction proves the result to the contract.",
+      state: revealed || finalizerConfirmed ? "done" : verifying ? "current" : "todo",
+    },
+    {
+      label: "Result revealed",
+      detail: revealed
+        ? resultHit === true ? "HIT — you found an enemy ship." : resultHit === false ? "MISS — no ship on that cell." : "The verified result is on the board."
+        : "Appears on the board once the reveal confirms.",
+      state: revealed ? "done" : finalizerConfirmed ? "current" : "todo",
+    },
+  ];
+  return (
+    <div role="status" aria-live="polite" className="mt-4 rounded-xl border border-egyptian-bright/30 bg-egyptian/5 px-4 py-3">
+      <p className="text-sm font-semibold">
+        Attack on {coordLabel(coord)} {revealed ? "— result revealed" : "in progress"}{" "}
+        <span className="font-normal text-muted">· {elapsedSec}s elapsed{revealed ? "" : " · usually 30–60s on Sepolia"}</span>
+      </p>
+      <ol className="mt-3 space-y-2">
+        {steps.map((s, i) => (
+          <li key={s.label} className="flex items-start gap-2 text-sm">
+            <span aria-hidden className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+              s.state === "done" ? "bg-mint/20 text-mint"
+              : s.state === "current" ? "bg-egyptian/30 text-egyptian-bright"
+              : "bg-deep text-muted"}`}>
+              {s.state === "done" ? "✓" : i + 1}
+            </span>
+            <span>
+              <span className={s.state === "todo" ? "text-muted" : "text-ink"}>{s.label}</span>
+              <span className="block text-xs text-muted">{s.detail}</span>
+            </span>
+            {s.state === "current" && (
+              <span className="relative ml-auto mt-1.5 flex h-2.5 w-2.5 shrink-0" aria-hidden>
+                <span className="ping-ring absolute inline-flex h-full w-full rounded-full bg-egyptian-bright" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-egyptian-bright" />
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
 
 export default function Battle() {
   const { id } = useParams();
@@ -38,6 +105,16 @@ export default function Battle() {
   const [sonarResult, setSonarResult] = useState<{ row: number; count: number } | null>(null);
   const [sonarError, setSonarError] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
+  // Attack feedback: the cell being fired on, when the shot was fired, and
+  // the row being sonar-scanned — drives the torpedo animation, the sonar
+  // ripple, the step-by-step progress, and the elapsed timer.
+  const [firedCoord, setFiredCoord] = useState<number | null>(null);
+  const [firedAt, setFiredAt] = useState<number | null>(null);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [sonarPingRow, setSonarPingRow] = useState<number | null>(null);
+  const prevAttackPendingRef = useRef(false);
+  const actionsRef = useRef(actions);
+  actionsRef.current = actions;
 
   const match = data.match;
   const myIdx = data.myIndex;
@@ -50,6 +127,38 @@ export default function Battle() {
     if (match?.finished && matchId) fleetStore.clearFleet(String(matchId));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [match?.finished, matchId]);
+
+  // Elapsed timer for the in-flight attack.
+  useEffect(() => {
+    if (firedCoord === null || firedAt === null) return;
+    setElapsedSec(0);
+    const t = window.setInterval(() => setElapsedSec(Math.floor((Date.now() - firedAt) / 1000)), 1000);
+    return () => window.clearInterval(t);
+  }, [firedCoord, firedAt]);
+
+  // Reset the stuck "computing" phase once the attack result is known:
+  // either the verified attack lands in history, or the pending flag
+  // clears. Keep the progress display up for a few seconds after the
+  // reveal so the player sees the final step, then clear it.
+  useEffect(() => {
+    const wasPending = prevAttackPendingRef.current;
+    prevAttackPendingRef.current = data.attackPending;
+    if (firedCoord === null) return;
+    const revealed = attacks.some(
+      (a) => a.coord === firedCoord && address && a.attacker.toLowerCase() === address.toLowerCase(),
+    );
+    if (revealed || (wasPending && !data.attackPending)) {
+      actionsRef.current.resetPhase();
+    }
+    if (!revealed) return;
+    const t = window.setTimeout(() => {
+      setFiredCoord(null);
+      setFiredAt(null);
+      actionsRef.current.resetPhase();
+    }, 6000);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firedCoord, data.attackPending, attacks, address]);
 
   const myAttacks = useMemo(
     () => attacks.filter((a) => address && a.attacker.toLowerCase() === address.toLowerCase()),
@@ -109,15 +218,21 @@ export default function Battle() {
 
   const doAttack = async () => {
     if (selected === null || !matchId) return;
+    const coord = selected;
     setConfirming(false);
-    await actions.attack(matchId, selected);
+    // Fire immediately in the UI: torpedo animation + progress steps start
+    // now, not after the (slow) confidential round-trip finishes.
+    setFiredCoord(coord);
+    setFiredAt(Date.now());
     setSelected(null);
+    await actions.attack(matchId, coord);
   };
 
   const doSonar = async (row: number) => {
     if (!matchId || !game || !sdk || myIdx === null) return;
     setSonarError(null);
     setSonarScanning(true);
+    setSonarPingRow(row);
     try {
       const hash = await actions.useSonar(matchId, row);
       if (!hash || !publicClient) { setSonarScanning(false); return; }
@@ -130,9 +245,11 @@ export default function Battle() {
       const count = await userDecryptUint(sdk, handle as string, game);
       setSonarResult({ row, count });
     } catch (e) {
-      setSonarError(e instanceof Error ? e.message.slice(0, 200) : "SONAR failed.");
+      // Raw SDK errors can contain addresses/handles — never render them.
+      setSonarError(friendlyError(e));
     } finally {
       setSonarScanning(false);
+      window.setTimeout(() => setSonarPingRow(null), 4500);
     }
   };
 
@@ -140,7 +257,7 @@ export default function Battle() {
     if (!matchId) return;
     setJoinError(null);
     const hash = await actions.joinMatch(matchId);
-    if (!hash) setJoinError(actions.error ?? "Could not join this match.");
+    if (!hash) setJoinError(actions.error ? sanitizeErrorText(actions.error) : "Could not join this match.");
   };
 
   const outcome: "win" | "loss" | "draw" | null = match.finished
@@ -257,7 +374,7 @@ export default function Battle() {
       {/* Boards — enemy waters first in DOM (mobile order), own waters first on desktop */}
       {match.started && (
         <div className="grid gap-4 lg:grid-cols-2">
-          <Panel title="Enemy waters" subtitle="Only verified hits and misses are shown. Unattacked cells reveal nothing." className="order-1 lg:order-2">
+          <Panel tourId="battle-enemy" title="Enemy waters" subtitle="Only verified hits and misses are shown. Unattacked cells reveal nothing." className="order-1 lg:order-2">
             <Board
               cells={enemyCells}
               selected={selected}
@@ -265,6 +382,8 @@ export default function Battle() {
               interactive={myTurn && !data.attackPending}
               ariaLabel="Enemy waters board"
               disabledReason={attackDisabledReason ?? undefined}
+              firingCoord={firedCoord}
+              pingRow={sonarPingRow}
             />
             <div className="mt-4 flex flex-wrap items-center gap-3">
               {/* One scarlet CTA at a time (ISC-05): the Attack button hides
@@ -286,6 +405,20 @@ export default function Battle() {
               </div>
             )}
             <div className="mt-4"><TxStatus phase={actions.phase} error={actions.error} /></div>
+            {firedCoord !== null && (
+              <AttackProgress
+                coord={firedCoord}
+                elapsedSec={elapsedSec}
+                attackPending={data.attackPending}
+                verifying={finalizer.phase === "verifying"}
+                finalizerConfirmed={finalizer.phase === "confirmed"}
+                revealed={attackedByMe.has(firedCoord)}
+                resultHit={(() => {
+                  const a = myAttacks.find((x) => x.coord === firedCoord);
+                  return a ? a.hit : null;
+                })()}
+              />
+            )}
             {data.attackPending && data.pendingAttack && (
               <p className="mt-3 text-sm text-muted" role="status">
                 Attack on {coordLabel(data.pendingAttack.coord)} is being verified — the result appears here only once the reveal transaction confirms.
@@ -323,7 +456,7 @@ export default function Battle() {
             </div>
           </Panel>
 
-          <Panel tone="feature" title="SONAR PULSE" subtitle="Scan a row. Only you see the result.">
+          <Panel tourId="battle-sonar" tone="feature" title="SONAR PULSE" subtitle="Scan a row. Only you see the result.">
             <SonarPanel
               charges={myIdx !== null ? match.sonarCharges[myIdx] : 0}
               disabled={!myTurn || data.attackPending || match.finished}

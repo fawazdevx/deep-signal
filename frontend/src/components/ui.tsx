@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { TX_PHASE_LABEL, type TxPhase } from "../types/game";
+import { sanitizeErrorText } from "../lib/errors";
 
 /* DS mark — sonar rings around a ship diamond. Replaces the generic
  * "DS" text badge: the mark reads as the game's one metaphor (a hidden
@@ -19,13 +20,15 @@ export function Mark({ className = "h-9 w-9" }: { className?: string }) {
 /* Panel — three distinct treatments (ISC-06). Standard glass is the
  * default; "feature" marks the one featured panel per screen with an
  * Egyptian accent edge; "status" is the slim status/alert treatment. */
-export function Panel({ children, className = "", title, subtitle, tone = "standard", eyebrow }: {
+export function Panel({ children, className = "", title, subtitle, tone = "standard", eyebrow, tourId }: {
   children: ReactNode; className?: string; title?: string; subtitle?: string;
   tone?: "standard" | "feature" | "status"; eyebrow?: string;
+  /** Renders data-tour={tourId} so the guided tour can spotlight this panel. */
+  tourId?: string;
 }) {
   const toneClass = tone === "feature" ? "panel-feature" : tone === "status" ? "panel-status" : "glass";
   return (
-    <section className={`${toneClass} rounded-2xl p-5 sm:p-6 ${className}`} aria-label={title}>
+    <section className={`${toneClass} rounded-2xl p-5 sm:p-6 ${className}`} aria-label={title} data-tour={tourId}>
       {title && (
         <header className="mb-4">
           {eyebrow && <p className="eyebrow mb-1.5">{eyebrow}</p>}
@@ -116,9 +119,12 @@ export function LoadingNote({ label }: { label: string }) {
 export function TxStatus({ phase, message, error }: { phase: TxPhase; message?: string; error?: string | null }) {
   if (phase === "idle") return null;
   if (phase === "error") {
+    // Defence in depth: even if a caller passes a raw error string, the
+    // UI only ever renders the sanitized version.
+    const safeError = error ? sanitizeErrorText(error) : "Something went wrong. Please try again.";
     return (
       <div role="alert" className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">
-        {error ?? "Something went wrong. Please try again."}
+        {safeError}
       </div>
     );
   }

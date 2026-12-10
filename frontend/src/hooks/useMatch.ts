@@ -14,6 +14,7 @@ import { GAME_ABI } from "../contracts/generated";
 import { addressesFor } from "../lib/network";
 import { useFhe } from "../encryption/FheContext";
 import { publicDecryptBool, publicDecryptUint8 } from "../encryption/fhe";
+import { friendlyError } from "../lib/errors";
 import type { Address, MatchState, PendingKind, TxPhase } from "../types/game";
 import { useChainId } from "wagmi";
 
@@ -247,7 +248,8 @@ export function useRelayerFinalizer(matchId: bigint | null, data: MatchData): Fi
       return true;
     } catch (e) {
       setPhase("error");
-      setMessage(e instanceof Error ? e.message : "Verification failed. You can retry — nothing was recorded.");
+      // Never show the raw error (it can contain addresses/handles/RPC URLs).
+      setMessage(friendlyError(e));
       return false;
     }
   }, [matchId, game, sdk, ready, publicClient, address, data, writeContractAsync, phase]);

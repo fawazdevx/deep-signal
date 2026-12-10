@@ -8,6 +8,7 @@ export type CellState = "empty" | "ship" | "hit" | "miss" | "selected" | "disabl
 
 export function Board({
   cells, onSelect, selected, interactive, ariaLabel, disabledReason,
+  firingCoord, pingRow,
 }: {
   cells: Record<number, CellState>;
   onSelect?: (coord: number) => void;
@@ -15,6 +16,10 @@ export function Board({
   interactive?: boolean;
   ariaLabel: string;
   disabledReason?: string | null;
+  /** Coord currently being fired on: shows the torpedo impact animation. */
+  firingCoord?: number | null;
+  /** Row currently being sonar-scanned: shows a ping ripple across the row. */
+  pingRow?: number | null;
 }) {
   return (
     <div>
@@ -28,7 +33,7 @@ export function Board({
           <span key={c} aria-hidden className="flex h-6 items-end justify-center text-[11px] font-medium text-muted">{c}</span>
         ))}
         {Array.from({ length: 5 }, (_, row) => (
-          <BoardRow key={row} row={row} cells={cells} onSelect={onSelect} selected={selected} interactive={interactive} />
+          <BoardRow key={row} row={row} cells={cells} onSelect={onSelect} selected={selected} interactive={interactive} firingCoord={firingCoord} pingRow={pingRow} />
         ))}
       </div>
       {disabledReason && <p className="mt-3 text-xs text-muted">{disabledReason}</p>}
@@ -36,8 +41,9 @@ export function Board({
   );
 }
 
-function BoardRow({ row, cells, onSelect, selected, interactive }: {
+function BoardRow({ row, cells, onSelect, selected, interactive, firingCoord, pingRow }: {
   row: number; cells: Record<number, CellState>; onSelect?: (c: number) => void; selected?: number | null; interactive?: boolean;
+  firingCoord?: number | null; pingRow?: number | null;
 }) {
   return (
     <>
@@ -46,17 +52,26 @@ function BoardRow({ row, cells, onSelect, selected, interactive }: {
         const coord = row * 5 + col;
         const state = selected === coord ? "selected" : (cells[coord] ?? "empty");
         const clickable = Boolean(interactive) && state !== "hit" && state !== "miss";
+        const firing = firingCoord === coord;
+        const pinging = pingRow === row;
         return (
           <button
             key={coord}
             type="button"
             role="gridcell"
-            aria-label={`${coordLabel(coord)}${state === "ship" ? ", your ship" : state === "hit" ? ", verified hit" : state === "miss" ? ", verified miss" : ""}`}
+            aria-label={`${coordLabel(coord)}${state === "ship" ? ", your ship" : state === "hit" ? ", verified hit" : state === "miss" ? ", verified miss" : ""}${firing ? ", torpedo inbound" : ""}`}
             disabled={!clickable}
             onClick={() => onSelect?.(coord)}
-            className={`flex h-11 items-center justify-center rounded-md border text-xs font-semibold transition sm:h-12 ${cellClass(state, clickable)}`}
+            className={`relative flex h-11 items-center justify-center overflow-hidden rounded-md border text-xs font-semibold transition sm:h-12 ${cellClass(state, clickable)} ${firing ? "firing-cell" : ""} ${pinging ? "sonar-ping-cell" : ""}`}
           >
             {state === "hit" ? "✕" : state === "miss" ? "·" : state === "ship" ? "◆" : ""}
+            {firing && (
+              <span aria-hidden className="pointer-events-none absolute inset-0">
+                <span className="torpedo-dot" />
+                <span className="splash-ring" />
+                <span className="splash-ring splash-ring-2" />
+              </span>
+            )}
           </button>
         );
       })}

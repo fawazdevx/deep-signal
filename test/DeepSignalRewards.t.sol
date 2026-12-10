@@ -111,6 +111,43 @@ contract DeepSignalRewardsTest is FhevmTest {
         rewards.claimMilestone(0);
     }
 
+    /// @dev Same milestone, different milestone index: a second claim of
+    ///      milestone 1 (200 XP) must revert AlreadyClaimed, and the
+    ///      first claim's payout must not be repeated.
+    function test_doubleClaimSameMilestoneReverts() public {
+        _fundVault(10 * ONE_CLAIM_BASE);
+        game.setXp(alice, 200);
+        vm.prank(alice);
+        rewards.claimMilestone(1);
+        assertEq(_userBalance(alice, ALICE_PK), ONE_CLAIM_BASE);
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(DeepSignalRewards.AlreadyClaimed.selector, alice, 1, 1));
+        rewards.claimMilestone(1);
+        assertEq(_userBalance(alice, ALICE_PK), ONE_CLAIM_BASE); // no double payout
+        assertEq(rewards.seasonPaid(), ONE_CLAIM_BASE);
+    }
+
+    /// @dev Unfunded vault (balance never initialised): the token call
+    ///      reverts, so the claim is recorded Failed — NOT Paid — and the
+    ///      same claim retries successfully once the vault is funded.
+    ///      NOTE: this covers the revert path only. A vault funded with
+    ///      LESS than one claim (partial funding) does NOT revert — see
+    ///      docs/security-checks.md "Confirmed bug: silent-0 payout".
+    function test_underfundedVaultClaimIsFailedNotPaidAndRetryable() public {
+        game.setXp(alice, 100);
+        vm.prank(alice);
+        rewards.claimMilestone(0);
+        assertEq(uint256(rewards.claimStatus(alice, 1, 0)), uint256(DeepSignalRewards.ClaimStatus.Failed));
+        assertEq(rewards.seasonPaid(), 0);
+        // NOTE: Alice's confidential balance handle is still 0x0 here
+        // (never initialised), so reading it would revert — not asserted.
+        _fundVault(10 * ONE_CLAIM_BASE);
+        vm.prank(alice);
+        rewards.claimMilestone(0);
+        assertEq(uint256(rewards.claimStatus(alice, 1, 0)), uint256(DeepSignalRewards.ClaimStatus.Paid));
+        assertEq(_userBalance(alice, ALICE_PK), ONE_CLAIM_BASE);
+    }
+
     function test_payoutForUnfinishedMatchRejected() public {
         // XP below the threshold: no finished ranked match, no XP, no claim.
         game.setXp(alice, 99);

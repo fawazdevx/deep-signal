@@ -4,6 +4,7 @@ import { useAccount, useChainId, useReadContract } from "wagmi";
 import { GAME_ABI } from "../contracts/generated";
 import { addressesFor, chainLabel } from "../lib/network";
 import { Button, Panel, Stat } from "../components/ui";
+import { useTour } from "../components/Tour";
 import { Board, cellsFromAttacks, cellsFromCoords } from "../components/Board";
 import { usePlayerStats } from "../hooks/useStats";
 import { useRewards } from "../hooks/useStats";
@@ -23,6 +24,7 @@ export default function Home() {
   const { stats } = usePlayerStats(address);
   const { seasonId, claimAmountBaseUnits } = useRewards(address);
   const [joinId, setJoinId] = useState("");
+  const { startTour } = useTour();
   const playerCount = useReadContract({
     address: game ?? undefined, abi: GAME_ABI, functionName: "playerCount",
     query: { enabled: Boolean(game), refetchInterval: 30000 },
@@ -34,7 +36,7 @@ export default function Home() {
           not-deployed message on this page (ISC-02). */}
 
       {/* Hero — split: copy left, live board visual right (ISC-03) */}
-      <section className="grid-texture hero-wash relative overflow-hidden rounded-3xl border border-stone-light/15 px-6 py-10 sm:px-10 lg:py-12">
+      <section data-tour="home-hero" className="grid-texture hero-wash relative overflow-hidden rounded-3xl border border-stone-light/15 px-6 py-10 sm:px-10 lg:py-12">
         <div className="relative grid items-center gap-8 lg:grid-cols-[1.05fr_0.95fr]">
           <div>
             <p className="eyebrow">Confidential naval combat · Zama FHEVM</p>
@@ -49,6 +51,7 @@ export default function Home() {
             <div className="mt-6 flex flex-wrap gap-3">
               <Button onClick={() => navigate("/lobby")}>Play now</Button>
               <Button variant="secondary" onClick={() => navigate("/lobby?mode=ranked")}>Ranked mode</Button>
+              <Button variant="ghost" onClick={startTour}>How to play — take the tour</Button>
               <Link to="/rewards" className="inline-flex items-center px-2 py-2.5 text-sm font-semibold text-egyptian-bright hover:underline">Rewards →</Link>
             </div>
             <p className="mt-5 text-xs text-muted">5×5 board · 3 ships each · 1 attack per turn · SONAR PULSE scans a row (2 charges) · first to 3 hits wins.</p>
@@ -120,7 +123,7 @@ export default function Home() {
       </div>
 
       {/* How it works — three steps, side by side on desktop */}
-      <Panel title="How confidentiality works" subtitle="Plain language first — technical detail is one tooltip away.">
+      <Panel tourId="home-how" title="How confidentiality works" subtitle="Plain language first — technical detail is one tooltip away.">
         <ol className="grid gap-4 sm:grid-cols-3">
           <li className="rounded-xl bg-deep p-4">
             <span className="font-display text-lg font-bold text-egyptian-bright">1</span>

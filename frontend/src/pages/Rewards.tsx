@@ -52,7 +52,7 @@ export default function Rewards() {
         </p>
       </Panel>
 
-      <Panel title="Milestones" subtitle="One claim per milestone per season. A failed payout is never burned — claiming again retries it.">
+      <Panel tourId="rewards-milestones" title="Milestones" subtitle="One claim per milestone per season. A failed payout is never burned — claiming again retries it.">
         {rewardsData.loading ? (
           <LoadingNote label="Loading milestones…" />
         ) : (

@@ -25,7 +25,7 @@ export default function Leaderboard() {
         </div>
       )}
 
-      <Panel title="Top players" subtitle="Ranked by onchain rating. Season filtering is not onchain yet — this is the all-time board.">
+      <Panel tourId="leaderboard-board" title="Top players" subtitle="Ranked by onchain rating. Season filtering is not onchain yet — this is the all-time board.">
         {loading ? (
           <LoadingNote label="Loading leaderboard…" />
         ) : rows.length === 0 ? (

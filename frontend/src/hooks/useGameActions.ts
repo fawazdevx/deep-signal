@@ -7,7 +7,11 @@ import { GAME_ABI, REWARDS_ABI } from "../contracts/generated";
 import { addressesFor } from "../lib/network";
 import { useFhe } from "../encryption/FheContext";
 import { encryptFleet } from "../encryption/fhe";
+import { friendlyError } from "../lib/errors";
 import type { Address, TxPhase } from "../types/game";
+
+// Re-exported for backwards compatibility: previously friendlyError lived here.
+export { friendlyError } from "../lib/errors";
 
 export interface ActionResult {
   hash: string;
@@ -36,7 +40,7 @@ export function useGameActions() {
         return hash;
       } catch (e) {
         setPhase("error");
-        setError(e instanceof Error ? friendlyError(e) : "Transaction failed.");
+        setError(friendlyError(e));
         return null;
       }
     },
@@ -120,7 +124,7 @@ export function useGameActions() {
         return hash;
       } catch (e) {
         setPhase("error");
-        setError(e instanceof Error ? friendlyError(e) : "Fleet deployment failed.");
+        setError(friendlyError(e));
         return null;
       }
     },
@@ -130,6 +134,9 @@ export function useGameActions() {
   const attack = useCallback(
     async (matchId: bigint, coord: number) => {
       if (!game) return null;
+      // A new attack starts from a clean slate: never carry a stale
+      // "computing" / "Confirmed." from the previous attack into this one.
+      setError(null);
       setPhase("submitting");
       const hash = await run(() =>
         writeContractAsync({ address: game, abi: GAME_ABI, functionName: "attack", args: [matchId, coord] }),
@@ -164,6 +171,9 @@ export function useGameActions() {
     phase,
     error,
     clearError: () => setError(null),
+    /** Return the action state to idle (used once an attack result is
+     *  revealed, so "Executing confidential computation…" never sticks). */
+    resetPhase: () => setPhase("idle"),
     createMatch,
     joinMatch,
     cancelMatch,
@@ -174,17 +184,4 @@ export function useGameActions() {
     claimMilestone,
     contractsDeployed: Boolean(game),
   };
-}
-
-export function friendlyError(e: Error): string {
-  const m = e.message;
-  if (/User rejected|rejected the request/i.test(m)) return "You rejected the transaction in your wallet.";
-  if (/NotYourTurn/i.test(m)) return "It is not your turn yet.";
-  if (/AlreadyAttacked/i.test(m)) return "That coordinate was already attacked.";
-  if (/NoSonarCharges/i.test(m)) return "You have no SONAR charges left in this match.";
-  if (/AttackPending/i.test(m)) return "An attack is still being verified — wait for the result first.";
-  if (/FleetAlreadyDeployed/i.test(m)) return "Your fleet is already deployed for this match.";
-  if (/insufficient funds/i.test(m)) return "Insufficient funds for gas.";
-  if (/chain/i.test(m) && /mismatch|wrong network/i.test(m)) return "Wrong network — switch to Sepolia or Local Anvil.";
-  return m.length > 220 ? `${m.slice(0, 220)}…` : m;
 }
