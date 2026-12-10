@@ -18,7 +18,16 @@ function readJson(path) {
 }
 
 function loadAbi(name) {
-  const artifact = readJson(join(repo, "out", `${name}.sol`, `${name}.json`));
+  const path = join(repo, "out", `${name}.sol`, `${name}.json`);
+  if (!existsSync(path)) {
+    console.error(`\nMissing compiled contract artifact: ${path}`);
+    console.error("The contracts have not been built yet on this machine.");
+    console.error("Run from the repo root first:  forge build");
+    console.error("Or run the full setup:          ./scripts/setup.sh && ./scripts/check.sh");
+    console.error("(On a fresh Ubuntu WSL clone:  ./scripts/setup-wsl-ubuntu.sh)\n");
+    process.exit(1);
+  }
+  const artifact = readJson(path);
   return artifact.abi;
 }
 
