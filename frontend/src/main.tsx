@@ -10,6 +10,7 @@ import { wagmiConfig } from "./wallet/config";
 import { buildZamaConfig } from "./encryption/zamaConfig";
 import { FheProvider } from "./encryption/FheContext";
 import { FleetProvider } from "./game/FleetContext";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import App from "./App";
 import "./index.css";
 
@@ -27,13 +28,20 @@ function ZamaRoot({ children }: { children: ReactNode }) {
   const chainId = useChainId();
   const publicClient = usePublicClient();
   const { data: walletClient } = useWalletClient();
-  const config = useMemo(
-    () =>
-      publicClient && walletClient
-        ? buildZamaConfig(chainId, publicClient, walletClient)
-        : null,
-    [chainId, publicClient, walletClient],
-  );
+  // buildZamaConfig can throw (SDK constructor reads walletClient.account
+  // and chain/transport mismatches surface here). A throw in useMemo used
+  // to unmount the whole app into a blank blue page. Catch it: the app
+  // still renders without the Zama provider, and the error is logged for
+  // diagnosis instead of taking the page down.
+  const config = useMemo(() => {
+    if (!publicClient || !walletClient) return null;
+    try {
+      return buildZamaConfig(chainId, publicClient, walletClient);
+    } catch (e) {
+      console.error("DEEP SIGNAL: Zama config failed, continuing without FHE provider:", e);
+      return null;
+    }
+  }, [chainId, publicClient, walletClient]);
   if (!config) return <>{children}</>;
   return <ZamaProvider config={config}>{children}</ZamaProvider>;
 }
@@ -47,8 +55,10 @@ createRoot(document.getElementById("root")!).render(
             <FheProvider>
               <FleetProvider>
                 <BrowserRouter>
+                <ErrorBoundary>
                   <App />
-                </BrowserRouter>
+                </ErrorBoundary>
+              </BrowserRouter>
               </FleetProvider>
             </FheProvider>
           </ZamaRoot>

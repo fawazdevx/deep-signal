@@ -3044,8 +3044,8 @@ export interface DeploymentInfo {
 export const DEPLOYMENTS: Record<"sepolia" | "local", DeploymentInfo> = {
   "sepolia": {
     "chainId": 11155111,
-    "game": "0xF4f15A9C313767513546dD2Fa04878A6B114CbFF",
-    "rewards": "0xdf080a50fe94C15EDD0Ce4A9409e046abada96eD",
+    "game": "0x870757eEA236Fe0cD45c7013d97E09AEbFc800A4",
+    "rewards": "0x24507972Eaa0e9e14d2e35F909B284588054aCB6",
     "token": "0x4E7B06D78965594eB5EF5414c357ca21E1554491",
     "underlying": "0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0",
     "deployed": true
