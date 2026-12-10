@@ -218,6 +218,63 @@ body {
   animation: firing-pulse 1.2s ease-out infinite;
 }
 
+/* --- 3D board (Battle) ---
+ * Pure CSS-3D, palette only, no WebGL/Three.js: the board scene has
+ * perspective and the grid tilts back like a tactical table, so water
+ * cells read as layered depth. Each cell is raised (translateZ) with a
+ * drop shadow for its "edge"; ships are raised further with a highlight
+ * and a hard shadow, hits sit in a scarlet crater, misses are a ripple.
+ * 2D mode is the flat grid. The toggle in Battle.tsx switches the
+ * classes; the transition is smooth unless reduced motion is on. */
+.board-scene {
+  perspective: 1100px;
+  perspective-origin: 50% 18%;
+  padding: 0.25rem 0.125rem;
+}
+.board-scene-3d {
+  padding: 1.25rem 0.25rem 0.75rem;
+}
+.board-grid-3d {
+  transform: rotateX(50deg);
+  transform-style: preserve-3d;
+  transition: transform 500ms ease;
+}
+.board-grid-2d {
+  transform: rotateX(0deg);
+  transition: transform 500ms ease;
+}
+.board-cell-3d {
+  transform: translateZ(8px);
+  transform-style: preserve-3d;
+  box-shadow:
+    0 7px 0 -2px rgba(2, 6, 20, 0.6),
+    0 12px 20px rgba(0, 0, 0, 0.5);
+}
+.ship-piece {
+  display: inline-block;
+  transform: translateZ(16px);
+  font-size: 1.05rem;
+  line-height: 1;
+  color: var(--color-egyptian-light);
+  text-shadow: 0 2px 0 rgba(7, 11, 24, 0.9);
+  filter: drop-shadow(0 6px 3px rgba(0, 0, 0, 0.55));
+}
+.hit-crater {
+  display: inline-block;
+  transform: translateZ(3px);
+  font-size: 1.1rem;
+  line-height: 1;
+  color: var(--color-scarlet-bright);
+  text-shadow: 0 0 10px rgba(255, 36, 0, 0.8);
+}
+.miss-ripple {
+  display: inline-block;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--color-stone-light);
+  opacity: 0.8;
+}
+
 /* --- SONAR ping ripple (Battle) ---
  * Egyptian-blue ripple sweeping across every cell of the scanned row. */
 @keyframes sonar-row-ping {
@@ -231,6 +288,10 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .sonar-sweep, .ping-ring { animation: none; }
   .torpedo-dot, .splash-ring, .firing-cell, .sonar-ping-cell { animation: none; }
+  /* Reduced motion falls back to the flat 2D board. */
+  .board-grid-3d { transform: rotateX(0deg); transition: none; }
+  .board-cell-3d { transform: none; box-shadow: none; }
+  .ship-piece, .hit-crater { transform: none; filter: none; }
   * { transition-duration: 0.01ms !important; }
 }
 

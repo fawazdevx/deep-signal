@@ -12,7 +12,7 @@ import { useMatch, useRelayerFinalizer } from "../hooks/useMatch";
 import { useAttackHistory, usePlayerStats } from "../hooks/useStats";
 import { useFleetStore } from "../game/FleetContext";
 import { useFhe } from "../encryption/FheContext";
-import { userDecryptUint } from "../encryption/fhe";
+import { userDecryptMany, userDecryptUint } from "../encryption/fhe";
 import { addressesFor } from "../lib/network";
 import { friendlyError, sanitizeErrorText } from "../lib/errors";
 import { GAME_ABI } from "../contracts/generated";
@@ -112,6 +112,12 @@ export default function Battle() {
   const [firedAt, setFiredAt] = useState<number | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [sonarPingRow, setSonarPingRow] = useState<number | null>(null);
+  // 2D / 3D board view, default 3D, remembered per browser.
+  const [boardMode, setBoardMode] = useState<"2d" | "3d">(() =>
+    window.localStorage.getItem("deep-signal-board-mode") === "2d" ? "2d" : "3d",
+  );
+  const [fleetRestoring, setFleetRestoring] = useState(false);
+  const fleetRestoreAttemptedRef = useRef<string | null>(null);
   const prevAttackPendingRef = useRef(false);
   const actionsRef = useRef(actions);
   actionsRef.current = actions;
@@ -127,6 +133,42 @@ export default function Battle() {
     if (match?.finished && matchId) fleetStore.clearFleet(String(matchId));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [match?.finished, matchId]);
+
+  // Own fleet on refresh: the fleet lives onchain only as encrypted
+  // handles, so after a reload "Your waters" would be empty. If this
+  // player deployed but has no in-memory fleet, re-decrypt their own
+  // handles (ACL: only the owner can) and restore them into the store.
+  // On any failure we silently keep the existing tip text — never a raw
+  // SDK error in the UI (raw error goes to console via friendlyError).
+  useEffect(() => {
+    if (!matchId || !game || !sdk || !publicClient || myIdx === null) return;
+    if (myFleet || !data.fleetDeployed[myIdx] || match?.finished) return;
+    const key = `${matchId}:${myIdx}`;
+    if (fleetRestoreAttemptedRef.current === key) return;
+    fleetRestoreAttemptedRef.current = key;
+    let cancelled = false;
+    setFleetRestoring(true);
+    (async () => {
+      try {
+        const handles = (await publicClient.readContract({
+          address: game, abi: GAME_ABI, functionName: "getFleet", args: [matchId, myIdx],
+        })) as readonly string[];
+        const coords = await userDecryptMany(sdk, [...handles] as string[], game);
+        const valid =
+          coords.length === 3 &&
+          coords.every((c) => Number.isInteger(c) && c >= 0 && c < 25) &&
+          new Set(coords).size === 3;
+        if (!cancelled && valid) fleetStore.setFleet(String(matchId), coords);
+      } catch (e) {
+        // Deliberately silent in the UI; log the raw error for debugging.
+        friendlyError(e);
+      } finally {
+        if (!cancelled) setFleetRestoring(false);
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matchId, game, sdk, publicClient, myIdx, myFleet, data.fleetDeployed, match?.finished]);
 
   // Elapsed timer for the in-flight attack.
   useEffect(() => {
@@ -373,7 +415,29 @@ export default function Battle() {
 
       {/* Boards — enemy waters first in DOM (mobile order), own waters first on desktop */}
       {match.started && (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <>
+          <div className="flex flex-wrap items-center justify-end gap-2" role="group" aria-label="Board view">
+            <span className="text-xs text-muted">Board view</span>
+            {(["3d", "2d"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={boardMode === m}
+                onClick={() => {
+                  setBoardMode(m);
+                  window.localStorage.setItem("deep-signal-board-mode", m);
+                }}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                  boardMode === m
+                    ? "border-egyptian-bright/60 bg-egyptian/20 text-egyptian-bright"
+                    : "border-stone-light/25 bg-deep text-muted hover:text-ink"
+                }`}
+              >
+                {m === "3d" ? "3D" : "2D"}
+              </button>
+            ))}
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
           <Panel tourId="battle-enemy" title="Enemy waters" subtitle="Only verified hits and misses are shown. Unattacked cells reveal nothing." className="order-1 lg:order-2">
             <Board
               cells={enemyCells}
@@ -384,6 +448,7 @@ export default function Battle() {
               disabledReason={attackDisabledReason ?? undefined}
               firingCoord={firedCoord}
               pingRow={sonarPingRow}
+              mode={boardMode}
             />
             <div className="mt-4 flex flex-wrap items-center gap-3">
               {/* One scarlet CTA at a time (ISC-05): the Attack button hides
@@ -426,16 +491,18 @@ export default function Battle() {
             )}
           </Panel>
 
-          <Panel title="Your waters" subtitle={myFleet ? "Your ships are shown from this tab's memory only — never from the chain." : "Your fleet positions are encrypted onchain. They are shown here only if you deployed from this tab."} className="order-2 lg:order-1">
-            <Board cells={ownCells} ariaLabel="Your fleet board" />
+          <Panel title="Your waters" subtitle={myFleet ? "Your ships, decrypted for you only — never shown from the chain in plaintext." : "Your fleet positions are encrypted onchain. They are decrypted for you on load, or shown here if you deployed from this tab."} className="order-2 lg:order-1">
+            <Board cells={ownCells} ariaLabel="Your fleet board" mode={boardMode} />
             <div className="mt-3 flex gap-4 text-xs text-muted">
               <span><span className="text-egyptian-light">◆</span> Your ship</span>
               <span><span className="text-scarlet-bright">✕</span> Verified hit on you</span>
               <span>· Miss</span>
             </div>
-            {!myFleet && <p className="mt-3 text-xs text-muted">Tip: if you deployed from another tab, your ships are not shown here — the contract only stores encrypted handles, and this app never guesses positions.</p>}
+            {!myFleet && !fleetRestoring && <p className="mt-3 text-xs text-muted">Tip: if you deployed from another tab, your ships are not shown here — the contract only stores encrypted handles, and this app never guesses positions.</p>}
+            {fleetRestoring && <p className="mt-3 text-xs text-muted" role="status">Decrypting your fleet…</p>}
           </Panel>
-        </div>
+          </div>
+        </>
       )}
 
       {/* Rail: status + sonar + log */}

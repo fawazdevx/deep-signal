@@ -8,7 +8,7 @@ export type CellState = "empty" | "ship" | "hit" | "miss" | "selected" | "disabl
 
 export function Board({
   cells, onSelect, selected, interactive, ariaLabel, disabledReason,
-  firingCoord, pingRow,
+  firingCoord, pingRow, mode = "3d",
 }: {
   cells: Record<number, CellState>;
   onSelect?: (coord: number) => void;
@@ -20,31 +20,38 @@ export function Board({
   firingCoord?: number | null;
   /** Row currently being sonar-scanned: shows a ping ripple across the row. */
   pingRow?: number | null;
+  /** "3d" (default) renders the board with a CSS-3D isometric tilt and
+   *  raised pieces; "2d" is the flat board. No WebGL, no new dependency. */
+  mode?: "2d" | "3d";
 }) {
+  const is3d = mode === "3d";
   return (
     <div>
-      <div
-        role="grid"
-        aria-label={ariaLabel}
-        className="grid grid-cols-[auto_repeat(5,1fr)] gap-1.5"
-      >
-        <span aria-hidden className="h-9 w-6" />
-        {["1", "2", "3", "4", "5"].map((c) => (
-          <span key={c} aria-hidden className="flex h-6 items-end justify-center text-[11px] font-medium text-muted">{c}</span>
-        ))}
-        {Array.from({ length: 5 }, (_, row) => (
-          <BoardRow key={row} row={row} cells={cells} onSelect={onSelect} selected={selected} interactive={interactive} firingCoord={firingCoord} pingRow={pingRow} />
-        ))}
+      <div className={is3d ? "board-scene board-scene-3d" : "board-scene"}>
+        <div
+          role="grid"
+          aria-label={ariaLabel}
+          className={`grid grid-cols-[auto_repeat(5,1fr)] gap-1.5 ${is3d ? "board-grid-3d" : "board-grid-2d"}`}
+        >
+          <span aria-hidden className="h-9 w-6" />
+          {["1", "2", "3", "4", "5"].map((c) => (
+            <span key={c} aria-hidden className="flex h-6 items-end justify-center text-[11px] font-medium text-muted">{c}</span>
+          ))}
+          {Array.from({ length: 5 }, (_, row) => (
+            <BoardRow key={row} row={row} cells={cells} onSelect={onSelect} selected={selected} interactive={interactive} firingCoord={firingCoord} pingRow={pingRow} mode={mode} />
+          ))}
+        </div>
       </div>
       {disabledReason && <p className="mt-3 text-xs text-muted">{disabledReason}</p>}
     </div>
   );
 }
 
-function BoardRow({ row, cells, onSelect, selected, interactive, firingCoord, pingRow }: {
+function BoardRow({ row, cells, onSelect, selected, interactive, firingCoord, pingRow, mode }: {
   row: number; cells: Record<number, CellState>; onSelect?: (c: number) => void; selected?: number | null; interactive?: boolean;
-  firingCoord?: number | null; pingRow?: number | null;
+  firingCoord?: number | null; pingRow?: number | null; mode?: "2d" | "3d";
 }) {
+  const is3d = mode === "3d";
   return (
     <>
       <span aria-hidden className="flex h-11 w-6 items-center justify-center text-[11px] font-medium text-muted">{"ABCDE"[row]}</span>
@@ -62,9 +69,15 @@ function BoardRow({ row, cells, onSelect, selected, interactive, firingCoord, pi
             aria-label={`${coordLabel(coord)}${state === "ship" ? ", your ship" : state === "hit" ? ", verified hit" : state === "miss" ? ", verified miss" : ""}${firing ? ", torpedo inbound" : ""}`}
             disabled={!clickable}
             onClick={() => onSelect?.(coord)}
-            className={`relative flex h-11 items-center justify-center overflow-hidden rounded-md border text-xs font-semibold transition sm:h-12 ${cellClass(state, clickable)} ${firing ? "firing-cell" : ""} ${pinging ? "sonar-ping-cell" : ""}`}
+            className={`relative flex ${is3d ? "h-12 sm:h-14" : "h-11 sm:h-12"} items-center justify-center overflow-hidden rounded-md border text-xs font-semibold transition ${cellClass(state, clickable)} ${firing ? "firing-cell" : ""} ${pinging ? "sonar-ping-cell" : ""} ${is3d ? "board-cell-3d" : ""}`}
           >
-            {state === "hit" ? "✕" : state === "miss" ? "·" : state === "ship" ? "◆" : ""}
+            {state === "hit"
+              ? <span aria-hidden className="hit-crater">✕</span>
+              : state === "miss"
+                ? <span aria-hidden className="miss-ripple">·</span>
+                : state === "ship"
+                  ? <span aria-hidden className="ship-piece">◆</span>
+                  : ""}
             {firing && (
               <span aria-hidden className="pointer-events-none absolute inset-0">
                 <span className="torpedo-dot" />

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useChainId, usePublicClient, useReadContract } from "wagmi";
 import { GAME_ABI, REWARDS_ABI } from "../contracts/generated";
 import { ATTACK_REVEALED_EVENT } from "../services/events";
-import { addressesFor } from "../lib/network";
+import { addressesFor, deployBlockFor } from "../lib/network";
 import type { Address, AttackEvent, PlayerStats } from "../types/game";
 
 export function usePlayerStats(player: Address | undefined) {
@@ -94,7 +94,7 @@ export function useAttackHistory(matchId: bigint | null) {
         address: game,
         event: ATTACK_REVEALED_EVENT,
         args: { matchId },
-        fromBlock: 0n,
+        fromBlock: deployBlockFor(chainId),
       })
       .then((logs) => {
         if (cancelled) return;
@@ -111,6 +111,6 @@ export function useAttackHistory(matchId: bigint | null) {
       .catch(() => { if (!cancelled) setEvents([]); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [game, publicClient, matchId]);
+  }, [game, publicClient, matchId, chainId]);
   return { events, loading };
 }

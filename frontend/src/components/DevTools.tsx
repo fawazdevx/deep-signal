@@ -13,7 +13,7 @@ import { mnemonicToAccount } from "viem/accounts";
 import { anvil } from "viem/chains";
 import { GAME_ABI } from "../contracts/generated";
 import { ATTACK_REVEALED_EVENT } from "../services/events";
-import { addressesFor, LOCAL_RPC_URL } from "../lib/network";
+import { addressesFor, deployBlockFor, LOCAL_CHAIN_ID, LOCAL_RPC_URL } from "../lib/network";
 import { encryptFleet, getZamaSdk, publicDecryptBool, publicDecryptUint8 } from "../encryption/fhe";
 import { useAccount, useChainId } from "wagmi";
 import { Button, Panel } from "./ui";
@@ -127,7 +127,7 @@ export default function DevTools({ onClose }: { onClose: () => void }) {
   const attackAsOpponent = () => run("Opponent attacks a random unattacked cell", async () => {
     const g = guard(); if (!g || !game) return;
     const { publicClient, walletClient } = opponent();
-    const logs = await publicClient.getLogs({ address: game, event: ATTACK_REVEALED_EVENT, args: { matchId: g.id }, fromBlock: 0n });
+    const logs = await publicClient.getLogs({ address: game, event: ATTACK_REVEALED_EVENT, args: { matchId: g.id }, fromBlock: deployBlockFor(LOCAL_CHAIN_ID) });
     const used = new Set(logs.filter((l) => (l.args.attacker as string)?.toLowerCase() === opponent().account.address.toLowerCase()).map((l) => Number(l.args.coord)));
     const free = Array.from({ length: 25 }, (_, i) => i).filter((c) => !used.has(c));
     const coord = free[Math.floor(Math.random() * free.length)];

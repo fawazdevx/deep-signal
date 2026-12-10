@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Button, DeploymentBanner, EmptyState, LoadingNote, PageHeader, Panel, Stat } from "../components/ui";
 import { useLeaderboard, usePlayerStats, useRewards } from "../hooks/useStats";
 import { MATCH_FINISHED_EVENT } from "../services/events";
-import { addressesFor } from "../lib/network";
+import { addressesFor, deployBlockFor } from "../lib/network";
 import { levelForXp, shortAddress } from "../types/game";
 import { Link } from "react-router-dom";
 
@@ -30,7 +30,7 @@ export default function Profile() {
     let cancelled = false;
     if (!game || !publicClient || !address) { setRecent([]); return; }
     publicClient
-      .getLogs({ address: game, event: MATCH_FINISHED_EVENT, fromBlock: 0n })
+      .getLogs({ address: game, event: MATCH_FINISHED_EVENT, fromBlock: deployBlockFor(chainId) })
       .then((logs) => {
         if (cancelled) return;
         const mine = logs
@@ -42,7 +42,7 @@ export default function Profile() {
       })
       .catch(() => { if (!cancelled) setRecent([]); });
     return () => { cancelled = true; };
-  }, [game, publicClient, address]);
+  }, [game, publicClient, address, chainId]);
 
   const xp = stats ? Number(stats.xp) : 0;
   const level = levelForXp(xp);

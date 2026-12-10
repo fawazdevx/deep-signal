@@ -42,7 +42,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
-        <RainbowKitProvider theme={darkTheme({ accentColor: "#35d9f2", accentColorForeground: "#070b18", borderRadius: "medium" })}>
+        <RainbowKitProvider theme={darkTheme({ accentColor: "#1034a6", accentColorForeground: "#ffffff", borderRadius: "medium" })}>
           <ZamaRoot>
             <FheProvider>
               <FleetProvider>

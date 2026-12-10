@@ -12,6 +12,18 @@ import type { Address } from "../types/game";
 export const SEPOLIA_CHAIN_ID = 11155111;
 export const LOCAL_CHAIN_ID = 31337;
 
+/** First block with DEEP SIGNAL contracts, per chain. Public Sepolia RPCs
+ *  reject getLogs from block 0, so every log query must start here, not 0n.
+ *  Sepolia: deployment block 12310683 (2026-12-10). Local Anvil: 0. */
+export const DEPLOY_BLOCK_BY_CHAIN: Record<number, bigint> = {
+  [SEPOLIA_CHAIN_ID]: 12310683n,
+  [LOCAL_CHAIN_ID]: 0n,
+};
+
+export function deployBlockFor(chainId: number): bigint {
+  return DEPLOY_BLOCK_BY_CHAIN[chainId] ?? 0n;
+}
+
 export const SUPPORTED_CHAINS = [SEPOLIA_CHAIN_ID, LOCAL_CHAIN_ID] as const;
 
 export interface NetworkAddresses {
