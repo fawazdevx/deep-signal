@@ -3,7 +3,10 @@ out/
 cache/
 broadcast/
 dependencies/
-lib/
+# Was `lib/` — that matched lib/ at ANY depth and silently ignored
+# frontend/src/lib/network.ts, which every page imports. Only the
+# root-level Foundry lib/ folder should be ignored.
+/lib/
 .env
 .env.*
 !.env.example
