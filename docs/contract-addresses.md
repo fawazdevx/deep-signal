@@ -1,7 +1,7 @@
 # Contract Addresses
 
 > **Redeployed on Sepolia, 2026-12-10 (v2, with Bronze staked tiers).** Block 12311326, season 1 started (uncapped).
-> **Rewards verified on Etherscan** (2026-12-10 22:09 WAT). **Game submitted for verification** the same time (GUID `kidqdtjthqqjyl6sjsyvgk5wwvxdl9jqdzvppqxby7igmzmprs`) but was still "Pending in queue" when the `--watch` poll timed out — re-check with `forge verify-check` below, do not resubmit.
+> **Both contracts verified on Etherscan** — Rewards verified 2026-12-10 22:09 WAT; Game verified 2026-12-10 22:19 WAT (`forge verify-check` → `Pass - Verified`).
 
 ## Already-deployed external contracts (verified)
 
@@ -21,17 +21,11 @@ These are real and verified against `zama-ai/protocol-registry`
 | `DeepSignalRewards` | `0x24507972Eaa0e9e14d2e35F909B284588054aCB6` | `0xc970f2f6d0f90466f773b2e046143750ad788219b5a62a9f7356257f191ab911` |
 | `startSeason(1, 0)` | — | `0x0dec1e70b2038f9a417c094776b54f610288f91a3f52c4fc0a60ec4af279e928` |
 
-Etherscan:
-- Game: https://sepolia.etherscan.io/address/0x870757eEA236Fe0cD45c7013d97E09AEbFc800A4 — verification submitted 2026-12-10 22:09 WAT, pending in queue, GUID `kidqdtjthqqjyl6sjsyvgk5wwvxdl9jqdzvppqxby7igmzmprs`
-- Rewards: https://sepolia.etherscan.io/address/0x24507972Eaa0e9e14d2e35F909B284588054aCB6 — **verified**
+Etherscan (both verified):
+- Game: https://sepolia.etherscan.io/address/0x870757eEA236Fe0cD45c7013d97E09AEbFc800A4 — **verified** 2026-12-10 22:19 WAT
+- Rewards: https://sepolia.etherscan.io/address/0x24507972Eaa0e9e14d2e35F909B284588054aCB6 — **verified** 2026-12-10 22:09 WAT
 
-Re-check the Game verification (wait a couple of minutes, do not resubmit):
-```bash
-set -a; . ./.env; set +a
-forge verify-check kidqdtjthqqjyl6sjsyvgk5wwvxdl9jqdzvppqxby7igmzmprs --chain-id 11155111 --etherscan-api-key "$ETHERSCAN_API_KEY"
-```
-
-Original verification commands (already run once; Rewards verified, Game submitted):
+Verification commands (already run; both verified, no further action needed):
 ```bash
 set -a; . ./.env; set +a
 forge verify-contract --chain-id 11155111 --watch 0x870757eEA236Fe0cD45c7013d97E09AEbFc800A4 src/DeepSignalGame.sol:DeepSignalGame --constructor-args $(cast abi-encode "constructor(address)" 0x4E7B06D78965594eB5EF5414c357ca21E1554491) --etherscan-api-key "$ETHERSCAN_API_KEY"
