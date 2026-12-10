@@ -237,6 +237,16 @@ body {
   background: radial-gradient(circle, #ffffff 0%, var(--color-scarlet-bright) 45%, rgba(255, 36, 0, 0) 72%);
   animation: missile-impact 0.5s ease-out 0.9s both;
 }
+/* Cross-frame missile: flies across the shared battlefield frame, from
+ * the attacker's own board to the target cell. Positioned by JS-measured
+ * coordinates (see CrossMissile in Battle.tsx); the Web Animations API
+ * drives the flight, so this class only places it — no CSS animation. */
+.cross-missile {
+  position: absolute;
+  width: 0; height: 0;
+  z-index: 30;
+  pointer-events: none;
+}
 @keyframes missile-impact {
   0% { transform: scale(0.2); opacity: 0.95; }
   100% { transform: scale(2.4); opacity: 0; }
@@ -399,7 +409,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .sonar-sweep, .ping-ring { animation: none; }
-  .missile-flight, .missile-impact, .missile-flame, .explosion-fireball, .explosion-ring, .explosion-debris, .explosion-plume, .board-shake, .firing-cell, .sonar-ping-cell { animation: none; }
+  .missile-flight, .cross-missile, .missile-impact, .missile-flame, .explosion-fireball, .explosion-ring, .explosion-debris, .explosion-plume, .board-shake, .firing-cell, .sonar-ping-cell { animation: none; }
   /* Reduced motion: no flight or explosion — the static verdict banner
    * in Battle.tsx is the only result feedback. */
   .missile-flight, .explosion-burst { display: none; }

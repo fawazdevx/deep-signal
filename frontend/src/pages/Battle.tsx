@@ -118,6 +118,73 @@ function VerdictBanner({
   );
 }
 
+/** Cross-frame missile: flies from the attacker's own board to the target
+ *  cell on the enemy board, across the shared battlefield frame. Positions
+ *  are measured live from the DOM (target cell + own board centres,
+ *  relative to the frame), so it works in both layouts — side-by-side on
+ *  desktop, stacked on mobile — and in 2D and 3D, since the flight happens
+ *  in screen space outside the tilted grids. Animated with the Web
+ *  Animations API so the arc is a real start→end path, not a CSS guess. */
+interface MissilePath {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+function measureMissilePath(frame: HTMLDivElement | null, coord: number): MissilePath | null {
+  if (!frame) return null;
+  const cell = frame.querySelector(`[data-board="enemy"] [data-coord="${coord}"]`);
+  const own = frame.querySelector('[data-board="own"]');
+  if (!cell || !own) return null;
+  const fr = frame.getBoundingClientRect();
+  const cr = cell.getBoundingClientRect();
+  const or = own.getBoundingClientRect();
+  return {
+    x0: or.left - fr.left + or.width / 2,
+    y0: or.top - fr.top + or.height / 2,
+    x1: cr.left - fr.left + cr.width / 2,
+    y1: cr.top - fr.top + cr.height / 2,
+  };
+}
+
+function CrossMissile({ path, onDone }: { path: MissilePath; onDone: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // Reduced motion: no flight — the static verdict banner in Battle.tsx
+    // is the only result feedback (same rule as the CSS animations).
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      onDone();
+      return;
+    }
+    const dx = path.x1 - path.x0;
+    const dy = path.y1 - path.y0;
+    const anim = el.animate(
+      [
+        { transform: "translate(-50%, -50%) rotate(-32deg)", opacity: 0, offset: 0 },
+        { transform: `translate(calc(-50% + ${dx * 0.5}px), calc(-50% + ${dy * 0.5 - 110}px)) rotate(-12deg)`, opacity: 1, offset: 0.55 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(6deg)`, opacity: 1, offset: 0.88 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(6deg)`, opacity: 0, offset: 1 },
+      ],
+      { duration: 1100, easing: "cubic-bezier(0.35, 0.1, 0.3, 1)", fill: "forwards" },
+    );
+    anim.onfinish = onDone;
+    return () => anim.cancel();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path]);
+  return (
+    <div ref={ref} aria-hidden className="cross-missile" style={{ left: path.x0, top: path.y0 }}>
+      <span className="missile-smoke" />
+      <span className="missile-body">
+        <span className="missile-flame" />
+      </span>
+      <span className="missile-impact" />
+    </div>
+  );
+}
+
 export default function Battle() {
   const { id } = useParams();
   const matchId = id ? BigInt(id) : null;
@@ -163,6 +230,9 @@ export default function Battle() {
   );
   const [fleetRestoring, setFleetRestoring] = useState(false);
   const fleetRestoreAttemptedRef = useRef<string | null>(null);
+  // Shared battlefield frame + cross-frame missile flight path.
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const [missilePath, setMissilePath] = useState<MissilePath | null>(null);
   const prevAttackPendingRef = useRef(false);
   const actionsRef = useRef(actions);
   actionsRef.current = actions;
@@ -336,6 +406,9 @@ export default function Battle() {
     // still open — the 1s flight finished before the user ever saw it.
     setFiredCoord(coord);
     setFiredAt(Date.now());
+    // Cross-frame flight: from the centre of your own board to the target
+    // cell on the enemy board, measured live from the DOM.
+    setMissilePath(measureMissilePath(frameRef.current, coord));
   };
 
   const doSonar = async (row: number) => {
@@ -524,33 +597,40 @@ export default function Battle() {
         </div>
       )}
 
-      {/* Boards — enemy waters first in DOM (mobile order), own waters first on desktop */}
+      {/* Battlefield — one shared frame for both waters, so the missile is
+          seen travelling from your side to the enemy side. Enemy waters
+          first in DOM (mobile order), own waters first on desktop. */}
       {match.started && (
-        <>
-          <div className="flex flex-wrap items-center justify-end gap-2" role="group" aria-label="Board view">
-            <span className="text-xs text-muted">Board view</span>
-            {(["3d", "2d"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={boardMode === m}
-                onClick={() => {
-                  setBoardMode(m);
-                  window.localStorage.setItem("deep-signal-board-mode", m);
-                }}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
-                  boardMode === m
-                    ? "border-egyptian-bright/60 bg-egyptian/20 text-egyptian-bright"
-                    : "border-stone-light/25 bg-deep text-muted hover:text-ink"
-                }`}
-              >
-                {m === "3d" ? "3D" : "2D"}
-              </button>
-            ))}
+        <div ref={frameRef} className="battle-frame relative rounded-2xl border border-stone-light/20 bg-panel/40 p-3 sm:p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-semibold tracking-wide">Battlefield</span>
+            <span className="flex items-center gap-2" role="group" aria-label="Board view">
+              <span className="text-xs text-muted">Board view</span>
+              {(["3d", "2d"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={boardMode === m}
+                  onClick={() => {
+                    setBoardMode(m);
+                    window.localStorage.setItem("deep-signal-board-mode", m);
+                  }}
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                    boardMode === m
+                      ? "border-egyptian-bright/60 bg-egyptian/20 text-egyptian-bright"
+                      : "border-stone-light/25 bg-deep text-muted hover:text-ink"
+                  }`}
+                >
+                  {m === "3d" ? "3D" : "2D"}
+                </button>
+              ))}
+            </span>
           </div>
+          {missilePath && <CrossMissile path={missilePath} onDone={() => setMissilePath(null)} />}
           <div className="grid gap-4 lg:grid-cols-2">
           <Panel tourId="battle-enemy" title="Enemy waters" subtitle="Only verified hits and misses are shown. Unattacked cells reveal nothing." className="order-1 lg:order-2">
             <Board
+              boardId="enemy"
               cells={enemyCells}
               selected={selected}
               onSelect={(c) => { if (!attackedByMe.has(c)) setSelected(c); }}
@@ -611,7 +691,7 @@ export default function Battle() {
           </Panel>
 
           <Panel title="Your waters" subtitle={myFleet ? "Your ships, decrypted for you only — never shown from the chain in plaintext." : "Your fleet positions are encrypted onchain. They are decrypted for you on load, or shown here if you deployed from this tab."} className="order-2 lg:order-1">
-            <Board cells={ownCells} ariaLabel="Your fleet board" mode={boardMode} />
+            <Board boardId="own" cells={ownCells} ariaLabel="Your fleet board" mode={boardMode} />
             <div className="mt-3 flex gap-4 text-xs text-muted">
               <span><span className="text-egyptian-light">◆</span> Your ship</span>
               <span><span className="text-scarlet-bright">✕</span> Verified hit on you</span>
@@ -621,7 +701,7 @@ export default function Battle() {
             {fleetRestoring && <p className="mt-3 text-xs text-muted" role="status">Decrypting your fleet…</p>}
           </Panel>
           </div>
-        </>
+        </div>
       )}
 
       {/* Rail: status + sonar + log */}

@@ -9,7 +9,7 @@ export type CellState = "empty" | "ship" | "hit" | "miss" | "selected" | "disabl
 
 export function Board({
   cells, onSelect, selected, interactive, ariaLabel, disabledReason,
-  firingCoord, explosion, pingRow, mode = "3d",
+  firingCoord, explosion, pingRow, mode = "3d", boardId,
 }: {
   cells: Record<number, CellState>;
   onSelect?: (coord: number) => void;
@@ -17,8 +17,10 @@ export function Board({
   interactive?: boolean;
   ariaLabel: string;
   disabledReason?: string | null;
-  /** Coord currently being fired on: a missile flies to it, then it pulses
-   *  scarlet while the confidential result is being verified. */
+  /** Coord currently being fired on: the target cell pulses scarlet while
+   *  the confidential result is being verified. The missile itself now
+   *  flies across the shared battlefield frame in Battle.tsx — from the
+   *  attacker's own board to this board — so it is not rendered here. */
   firingCoord?: number | null;
   /** Verified result for the fired shot: a fireball (hit) or water plume
    *  (miss) bursts on the cell. Only ever set from verified history. */
@@ -28,10 +30,13 @@ export function Board({
   /** "3d" (default) renders the board with a CSS-3D isometric tilt and
    *  raised pieces; "2d" is the flat board. No WebGL, no new dependency. */
   mode?: "2d" | "3d";
+  /** "own" | "enemy": identifies this board for the cross-frame missile,
+   *  which measures the target cell's position from the DOM. */
+  boardId?: "own" | "enemy";
 }) {
   const is3d = mode === "3d";
   return (
-    <div>
+    <div data-board={boardId}>
       <div className={`${is3d ? "board-scene board-scene-3d" : "board-scene"} ${explosion ? "board-shake" : ""}`}>
         <div
           role="grid"
@@ -45,41 +50,14 @@ export function Board({
           {Array.from({ length: 5 }, (_, row) => (
             <BoardRow key={row} row={row} cells={cells} onSelect={onSelect} selected={selected} interactive={interactive} firingCoord={firingCoord} explosion={explosion} pingRow={pingRow} mode={mode} />
           ))}
-          {(firingCoord !== null && firingCoord !== undefined) || explosion ? (
+          {explosion ? (
             <div aria-hidden className="missile-overlay">
-              {firingCoord !== null && firingCoord !== undefined && !explosion && (
-                <MissileFlight key={`missile-${firingCoord}`} coord={firingCoord} />
-              )}
-              {explosion && <ExplosionBurst key={`boom-${explosion.coord}`} coord={explosion.coord} hit={explosion.hit} />}
+              <ExplosionBurst key={`boom-${explosion.coord}`} coord={explosion.coord} hit={explosion.hit} />
             </div>
           ) : null}
         </div>
       </div>
       {disabledReason && <p className="mt-3 text-xs text-muted">{disabledReason}</p>}
-    </div>
-  );
-}
-
-/** Missile flight overlay. Positioned by grid coordinates: the overlay
- *  covers exactly the cells region (label column + header row offset by
- *  30px each), so a cell centre is (col+0.5)*20% / (row+0.5)*20% — no DOM
- *  measurement. The missile launches from below the board and arcs up
- *  to the target cell, trailing smoke, then a small impact flash. It
- *  plays once on confirm; the cell keeps pulsing scarlet while the
- *  confidential result is being verified. */
-function MissileFlight({ coord }: { coord: number }) {
-  const col = coord % 5;
-  const row = Math.floor(coord / 5);
-  return (
-    <div
-      className="missile-flight"
-      style={{ left: `${(col + 0.5) * 20}%`, top: `${(row + 0.5) * 20}%` }}
-    >
-      <span className="missile-smoke" />
-      <span className="missile-body">
-        <span className="missile-flame" />
-      </span>
-      <span className="missile-impact" />
     </div>
   );
 }
@@ -140,6 +118,7 @@ function BoardRow({ row, cells, onSelect, selected, interactive, firingCoord, ex
             key={coord}
             type="button"
             role="gridcell"
+            data-coord={coord}
             aria-label={`${coordLabel(coord)}${state === "ship" ? ", your ship" : state === "hit" ? ", verified hit" : state === "miss" ? ", verified miss" : ""}${firing ? ", missile inbound" : ""}${exploding ? (explosion?.hit ? ", ship destroyed" : ", miss, no ship there") : ""}`}
             disabled={!clickable}
             onClick={() => onSelect?.(coord)}
