@@ -43,8 +43,12 @@ function loadManifest(chainId) {
 const gameAbi = loadAbi("DeepSignalGame");
 const rewardsAbi = loadAbi("DeepSignalRewards");
 
-// Sepolia manifest shape: { contracts: { game: { address }, rewardVault: { address } },
-//   external: { cUSDTMock: { address }, usdtMock: { address } } }
+// Sepolia manifest shape (flat, as written by script/Deploy.s.sol to
+// deployments/11155111.json and mirrored in deployments/sepolia.json):
+//   { game, rewards, token, underlying, chainId, seasonId, deployed }
+// Legacy nested shape also accepted as a fallback:
+//   { contracts: { game: { address }, rewardVault: { address } },
+//     external: { cUSDTMock: { address }, usdtMock: { address } } }
 const sepolia = loadManifestFile("sepolia.json");
 // Local manifest shape (Deploy.s.sol): { game, rewards, token, underlying, chainId, seasonId }
 const local = loadManifest("31337");
@@ -56,10 +60,10 @@ function addr(v) {
 const deployments = {
   sepolia: {
     chainId: 11155111,
-    game: sepolia ? addr(sepolia.contracts?.game?.address) : null,
-    rewards: sepolia ? addr(sepolia.contracts?.rewardVault?.address) : null,
-    token: sepolia ? addr(sepolia.external?.cUSDTMock?.address) : null,
-    underlying: sepolia ? addr(sepolia.external?.usdtMock?.address) : null,
+    game: sepolia ? addr(sepolia.game ?? sepolia.contracts?.game?.address) : null,
+    rewards: sepolia ? addr(sepolia.rewards ?? sepolia.contracts?.rewardVault?.address) : null,
+    token: sepolia ? addr(sepolia.token ?? sepolia.external?.cUSDTMock?.address) : null,
+    underlying: sepolia ? addr(sepolia.underlying ?? sepolia.external?.usdtMock?.address) : null,
     deployed: Boolean(sepolia?.deployed),
   },
   local: {

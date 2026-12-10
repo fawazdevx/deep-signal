@@ -2423,11 +2423,11 @@ export interface DeploymentInfo {
 export const DEPLOYMENTS: Record<"sepolia" | "local", DeploymentInfo> = {
   "sepolia": {
     "chainId": 11155111,
-    "game": null,
-    "rewards": null,
-    "token": null,
-    "underlying": null,
-    "deployed": false
+    "game": "0xF4f15A9C313767513546dD2Fa04878A6B114CbFF",
+    "rewards": "0xdf080a50fe94C15EDD0Ce4A9409e046abada96eD",
+    "token": "0x4E7B06D78965594eB5EF5414c357ca21E1554491",
+    "underlying": "0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0",
+    "deployed": true
   },
   "local": {
     "chainId": 31337,
