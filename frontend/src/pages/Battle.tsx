@@ -139,6 +139,12 @@ export default function Battle() {
   const [sonarResult, setSonarResult] = useState<{ row: number; count: number } | null>(null);
   const [sonarError, setSonarError] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
+  // Every useState/useEffect/useMemo in this component must live above the
+  // early returns below ("Loading match…", "Match not found"). This one used
+  // to sit after them, so the first render (loading) ran one fewer hook
+  // than the second (match loaded) and React threw "Rendered more hooks
+  // than during the previous render" — the blank-blue crash on join.
+  const [approved, setApproved] = useState(false);
   // Attack feedback: the cell being fired on, when the shot was fired, and
   // the row being sonar-scanned — drives the missile animation, the sonar
   // ripple, the step-by-step progress, and the elapsed timer.
@@ -364,7 +370,6 @@ export default function Battle() {
     if (!hash) setJoinError(actions.error ? sanitizeErrorText(actions.error) : "Could not join this match.");
   };
 
-  const [approved, setApproved] = useState(false);
   const approveEntry = async () => {
     const h = await actions.approveGameOperator();
     if (h) setApproved(true);
