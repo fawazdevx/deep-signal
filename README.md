@@ -107,7 +107,7 @@ flowchart LR
 ## Quickstart — local development
 
 ```bash
-git clone https://github.com/<owner>/deep-signal.git   # TBD: push is blocked, see below
+git clone https://github.com/fawazdevx/deep-signal.git
 cd deep-signal
 ./scripts/setup.sh        # checks forge/node, installs deps
 ./scripts/check.sh        # forge build + forge test + forge fmt --check
@@ -188,10 +188,10 @@ Verified cUSDTMock addresses (Sepolia, chain id 11155111, verified against
   his PC.
 - Decryption on Sepolia is **asynchronous** (Gateway/KMS round-trip) — the
   UI must handle pending states.
-- **Not yet deployed to Sepolia.** No contract addresses exist yet.
-- **GitHub push is blocked here:** `gh` is not logged in on this VM and no
-  remote is configured. The repo is local-only until Fawaz provides a
-  remote/auth. Do not claim otherwise.
+- **Deployed to Sepolia and Etherscan-verified.**
+  Game `0x870757eEA236Fe0cD45c7013d97E09AEbFc800A4`,
+  Rewards `0x24507972Eaa0e9e14d2e35F909B284588054aCB6`
+  (see [`docs/contract-addresses.md`](docs/contract-addresses.md)).
 - Full list: [`docs/known-limitations.md`](docs/known-limitations.md).
 
 ## Docs

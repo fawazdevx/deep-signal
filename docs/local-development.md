@@ -14,7 +14,7 @@ checks for it and tells you what to do.
 ## Setup
 
 ```bash
-git clone https://github.com/<owner>/deep-signal.git   # TBD: push blocked, see README
+git clone https://github.com/fawazdevx/deep-signal.git
 cd deep-signal
 ./scripts/setup.sh
 ```

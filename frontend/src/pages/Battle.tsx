@@ -171,11 +171,21 @@ function CrossMissile({ path, onDone }: { path: MissilePath; onDone: () => void 
     const dy = path.y1 - path.y0;
     const peak = 140;
     const FLIGHT_MS = 1600;
+    // The missile body is drawn nose-up, so its rotation must track the
+    // velocity vector: climbing at launch, level at the apex, diving
+    // nose-first into the target. angleFor converts a velocity (vx, vy)
+    // to degrees clockwise from straight up (0 = up, 90 = right,
+    // 180 = down), which works for side-by-side and stacked layouts.
+    const angleFor = (vx: number, vy: number) => (Math.atan2(vx, -vy) * 180) / Math.PI;
+    const aLaunch = angleFor(dx / 2, dy / 2 - peak);
+    const aApex = angleFor(dx, 0);
+    const aDive = angleFor(dx / 2, dy / 2 + peak);
     const flightFrames: Keyframe[] = [
-      { transform: "translate(-50%, -50%) rotate(-32deg)", opacity: 0, offset: 0 },
-      { transform: `translate(calc(-50% + ${dx * 0.5}px), calc(-50% + ${dy * 0.5 - peak}px)) rotate(-12deg)`, opacity: 1, offset: 0.55 },
-      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(6deg)`, opacity: 1, offset: 0.88 },
-      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(6deg)`, opacity: 0, offset: 1 },
+      { transform: `translate(-50%, -50%) rotate(${aLaunch}deg)`, opacity: 0, offset: 0 },
+      { transform: `translate(calc(-50% + ${dx * 0.35}px), calc(-50% + ${dy * 0.35 - peak * 0.9}px)) rotate(${aLaunch + (aApex - aLaunch) * 0.6}deg)`, opacity: 1, offset: 0.35 },
+      { transform: `translate(calc(-50% + ${dx * 0.6}px), calc(-50% + ${dy * 0.6 - peak}px)) rotate(${aApex}deg)`, opacity: 1, offset: 0.6 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${aDive}deg)`, opacity: 1, offset: 0.9 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${aDive}deg)`, opacity: 0, offset: 1 },
     ];
     const anims: Animation[] = [];
     const body = el.querySelector(".cross-missile-body");
@@ -273,6 +283,7 @@ export default function Battle() {
   // the enemy cell). Frame shake: brief jolt when the missile impacts.
   const [targetingCoord, setTargetingCoord] = useState<number | null>(null);
   const [frameShake, setFrameShake] = useState(false);
+  const [copiedInvite, setCopiedInvite] = useState(false);
   const prevAttackPendingRef = useRef(false);
   const actionsRef = useRef(actions);
   actionsRef.current = actions;
@@ -624,6 +635,14 @@ export default function Battle() {
               ? "Your fleet is deployed. Waiting for the other fleet and the starter draw."
               : "Deploy your fleet to get ready. The match starts once both fleets are verified."}
           </p>
+          {isOpen && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Button variant="secondary" onClick={() => { void navigator.clipboard.writeText(`${window.location.origin}/match/${id}`); setCopiedInvite(true); }}>
+                {copiedInvite ? "Copied ✓" : "Copy invite link"}
+              </Button>
+              <span className="text-xs text-muted">Send it to your opponent — it opens this match directly.</span>
+            </div>
+          )}
           <div className="mt-4"><Button onClick={() => navigate(`/match/${id}/deploy`)}>Go to fleet deployment →</Button></div>
         </Panel>
       )}

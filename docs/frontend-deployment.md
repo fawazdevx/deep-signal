@@ -35,8 +35,8 @@ them from environment variables and update them after deploy.
 | Variable | Value | Source |
 |---|---|---|
 | `VITE_SEPOLIA_RPC_URL` | Sepolia RPC URL | Infura/Alchemy |
-| `VITE_GAME_CONTRACT_ADDRESS` | Deployed game contract | `deployments/sepolia.json` → `game` (after deploy) |
-| `VITE_VAULT_CONTRACT_ADDRESS` | Deployed vault (`DeepSignalRewards`) | `deployments/sepolia.json` → `rewards` (after deploy) |
+| `VITE_GAME_ADDRESS` | Deployed game contract | `deployments/sepolia.json` → `game` (after deploy) |
+| `VITE_REWARDS_ADDRESS` | Deployed vault (`DeepSignalRewards`) | `deployments/sepolia.json` → `rewards` (after deploy) |
 | `VITE_CUSDT_ADDRESS` | `0x4E7B06D78965594eB5EF5414c357ca21E1554491` | Verified (see [erc7984.md](erc7984.md)) |
 
 Variable names are **suggested, not final** — the frontend builder

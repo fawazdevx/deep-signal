@@ -88,10 +88,10 @@ export default function Lobby() {
             {createdId !== null && createdId > 0n && (
               <div role="status" className="rounded-xl border border-mint/40 bg-mint/10 p-4">
                 <p className="font-semibold text-mint">Match #{String(createdId)} created.</p>
-                <p className="mt-1 text-sm text-muted">Share this reference with your opponent. They join from the lobby or the home page.</p>
+                <p className="mt-1 text-sm text-muted">Send your opponent the invite link — it opens this match directly. They can also join with match reference #{String(createdId)} from the lobby.</p>
                 <div className="mt-3 flex gap-2">
-                  <Button variant="secondary" onClick={() => { void navigator.clipboard.writeText(String(createdId)); setCopied(true); }}>
-                    {copied ? "Copied ✓" : "Copy match reference"}
+                  <Button variant="secondary" onClick={() => { void navigator.clipboard.writeText(`${window.location.origin}/match/${String(createdId)}`); setCopied(true); }}>
+                    {copied ? "Copied ✓" : "Copy invite link"}
                   </Button>
                   <Button onClick={() => navigate(`/match/${String(createdId)}/deploy`)}>Deploy your fleet →</Button>
                 </div>

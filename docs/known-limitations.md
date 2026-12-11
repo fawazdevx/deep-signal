@@ -7,10 +7,9 @@ and what is blocked. Updated 2026-12-10.
 
 | Limitation | Detail |
 |---|---|
-| **Not deployed to Sepolia** | No game contracts are deployed. `deployments/sepolia.json` is all `null`. Never claim otherwise. |
-| **GitHub push blocked** | `gh` is not logged in on this VM and no remote is configured. The repo is local-only until Fawaz provides a remote/auth. |
-| **Game contracts landed** | `src/DeepSignalGame.sol` + `src/DeepSignalRewards.sol` landed (commit `3e1416a`), 49 tests pass. ABI-dependent docs are now verified from `out/`. |
-| **Deploy script landed** | `script/Deploy.s.sol` exists; writes `deployments/<chainId>.json`. Not yet run on Sepolia. |
+| **Deployed to Sepolia** | Game `0x870757eEA236Fe0cD45c7013d97E09AEbFc800A4`, Rewards `0x24507972Eaa0e9e14d2e35F909B284588054aCB6`, both Etherscan-verified. See `docs/contract-addresses.md`. |
+| **Game contracts landed** | `src/DeepSignalGame.sol` + `src/DeepSignalRewards.sol`; 68 tests pass (game + rewards + staked tiers). ABI-dependent docs are verified from `out/`. |
+| **Deploy script landed** | `script/Deploy.s.sol`; writes `deployments/<chainId>.json`. Run on Sepolia (v2, block 12311326). |
 
 ## Testing
 
