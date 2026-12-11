@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAccount, useChainId, useReadContract } from "wagmi";
 import { GAME_ABI } from "../contracts/generated";
-import { addressesFor, chainLabel } from "../lib/network";
+import { addressesFor, chainLabel, STAKED_TIERS_ENABLED, BRONZE_ENTRY_WHOLE, BRONZE_WINNER_WHOLE, BRONZE_PLATFORM_WHOLE, BRONZE_MAX_RATING } from "../lib/network";
 import { Button, Panel, Stat } from "../components/ui";
 import { useTour } from "../components/Tour";
 import { Board, cellsFromAttacks, cellsFromCoords } from "../components/Board";
@@ -143,6 +143,79 @@ export default function Home() {
         </ol>
         <Link to="/leaderboard" className="mt-4 inline-block text-sm font-semibold text-egyptian-bright hover:underline">See the leaderboard →</Link>
       </Panel>
+
+      {/* Staked tiers — Bronze is live in the contract; Silver/Gold are the
+          roadmap, labelled as such. The Bronze CTA only promises staked
+          play when the tier flag is on in this build. */}
+      <Panel eyebrow="Play for keeps" title="Staked tiers" subtitle="Confidential entry, confidential payout. Your balance stays encrypted end to end.">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="rounded-xl border border-egyptian-bright/40 bg-deep p-4">
+            <p className="font-display font-bold tracking-wide text-egyptian-light">BRONZE</p>
+            <p className="mt-2 text-sm text-muted">
+              {BRONZE_ENTRY_WHOLE} cUSDT entry each · winner takes {BRONZE_WINNER_WHOLE} · platform {BRONZE_PLATFORM_WHOLE}.
+              Rating under {BRONZE_MAX_RATING} to enter. A draw refunds both entries in full.
+            </p>
+            <Button variant="secondary" className="mt-4" onClick={() => navigate("/lobby")}>
+              {STAKED_TIERS_ENABLED ? "Create Bronze match" : "Open the lobby"}
+            </Button>
+          </div>
+          <div className="rounded-xl bg-deep p-4 opacity-70">
+            <p className="font-display font-bold tracking-wide text-stone-light">SILVER</p>
+            <p className="mt-2 text-sm text-muted">5 cUSDT entry · winner 80% · platform 20%. For proven captains.</p>
+            <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted">Coming soon</p>
+          </div>
+          <div className="rounded-xl bg-deep p-4 opacity-70">
+            <p className="font-display font-bold tracking-wide text-stone-light">GOLD</p>
+            <p className="mt-2 text-sm text-muted">10 cUSDT entry · winner 80% · platform 20%. The admiral's table.</p>
+            <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted">Coming soon</p>
+          </div>
+        </div>
+        <p className="mt-4 text-xs text-muted">
+          Entries are pulled into escrow as encrypted ERC-7984 transfers and paid out the same way —
+          nobody watching the chain learns what you staked or won.
+        </p>
+      </Panel>
+
+      {/* Rewards + why confidential, side by side */}
+      <div className="grid gap-4 md:grid-cols-2">
+        <Panel title="Earn SIGNAL XP, claim cUSDT" subtitle="Ranked play pays. Milestones unlock confidential claims from the sponsor vault.">
+          <ul className="space-y-2 text-sm text-muted">
+            <li><strong className="text-ink">100 XP</strong> — first claim unlocked</li>
+            <li><strong className="text-ink">200 XP</strong> — second claim</li>
+            <li><strong className="text-ink">300 XP</strong> — third claim</li>
+            <li><strong className="text-ink">500 XP</strong> — five claims total</li>
+          </ul>
+          <Link to="/rewards" className="mt-4 inline-block text-sm font-semibold text-egyptian-bright hover:underline">See your rewards →</Link>
+        </Panel>
+        <Panel title="Impossible on a transparent chain" subtitle="Why this game needs FHE, not just a server.">
+          <p className="text-sm leading-relaxed text-muted">
+            On a transparent chain, your fleet would be public the moment you deployed it — anyone
+            could read the storage and sink you in three shots. Commit-reveal schemes fix that only
+            by trusting players to reveal honestly. DEEP SIGNAL keeps fleets, SONAR results and
+            balances encrypted onchain and computes the game on ciphertext, so fairness is enforced
+            by cryptography, not by trust.
+          </p>
+        </Panel>
+      </div>
+
+      {/* Test funds help — a judge with an empty wallet should not be stuck */}
+      <div className="panel-status flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl px-5 py-4 text-sm" role="note">
+        <span><strong className="text-ink">New to Sepolia?</strong> <span className="text-muted">You need a little test ETH for gas — it's free and has no real value.</span></span>
+        <a href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia" target="_blank" rel="noreferrer" className="font-semibold text-egyptian-bright hover:underline">Google Cloud faucet →</a>
+        <a href="https://sepolia-faucet.pk910.de" target="_blank" rel="noreferrer" className="font-semibold text-egyptian-bright hover:underline">PoW faucet (no login) →</a>
+      </div>
+
+      {/* Final CTA */}
+      <section className="grid-texture hero-wash relative overflow-hidden rounded-3xl border border-stone-light/15 px-6 py-10 text-center sm:px-10">
+        <h2 className="hero-title">Your fleet is waiting, Captain.</h2>
+        <p className="mx-auto mt-3 max-w-xl text-base text-muted">
+          Create a match, send the invite link to a friend, and find out whose signal stays hidden longest.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Button onClick={() => navigate("/lobby")}>Play now</Button>
+          <Button variant="secondary" onClick={startTour}>Take the tour</Button>
+        </div>
+      </section>
 
       {isConnected && stats && stats.games > 0 && (
         <Panel title="Your record" subtitle="From the game contract — wins, losses, draws and rating.">

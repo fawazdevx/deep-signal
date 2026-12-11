@@ -20,6 +20,15 @@ function readJson(path) {
 function loadAbi(name) {
   const path = join(repo, "out", `${name}.sol`, `${name}.json`);
   if (!existsSync(path)) {
+    // Frontend-only environments (Vercel, a clone without Foundry) have no
+    // compiled artifacts. The committed generated.ts already carries the
+    // ABIs and the Sepolia addresses, so keep it and build with that
+    // instead of failing the deploy.
+    const generated = join(root, "src", "contracts", "generated.ts");
+    if (existsSync(generated)) {
+      console.log(`No Foundry artifacts at ${path} — keeping committed src/contracts/generated.ts (frontend-only build).`);
+      process.exit(0);
+    }
     console.error(`\nMissing compiled contract artifact: ${path}`);
     console.error("The contracts have not been built yet on this machine.");
     console.error("Run from the repo root first:  forge build");

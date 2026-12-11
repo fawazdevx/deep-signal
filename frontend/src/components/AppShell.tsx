@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useAccount, useChainId } from "wagmi";
-import { chainLabel, isSupportedChain } from "../lib/network";
+import { addressesFor, chainLabel, isSupportedChain, SEPOLIA_CHAIN_ID } from "../lib/network";
 import { useFhe } from "../encryption/FheContext";
 import { Mark } from "./ui";
 import { useTour } from "./Tour";
@@ -25,12 +25,15 @@ export default function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [devOpen, setDevOpen] = useState(false);
   const showDev = import.meta.env.DEV;
+  const addrs = addressesFor(chainId);
+  const onSepolia = chainId === SEPOLIA_CHAIN_ID;
 
   return (
     <div className="min-h-screen bg-abyss text-ink">
       {/* One-row header (ISC-01). The not-deployed message lives only in the
           per-page DeploymentBanner — never again as a second header strip. */}
       <header className="sticky top-0 z-40 border-b border-stone-light/15 bg-abyss/90 backdrop-blur">
+        <div aria-hidden className="h-0.5 bg-gradient-to-r from-egyptian via-egyptian-bright to-scarlet" />
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-4">
           <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label="DEEP SIGNAL home">
             <Mark />
@@ -39,14 +42,20 @@ export default function AppShell() {
           <nav className="ml-2 hidden items-center gap-1 md:flex" aria-label="Main">
             {NAV.map((n) => (
               <NavLink key={n.to} to={n.to}
-                className={({ isActive }) => `rounded-lg px-3 py-2 text-sm font-medium transition ${isActive ? "bg-surface text-egyptian-bright" : "text-muted hover:text-ink"}`}>
-                {n.label}
+                className={({ isActive }) => `relative rounded-lg px-3 py-2 text-sm font-medium transition hover:bg-surface/60 ${isActive ? "bg-surface text-egyptian-bright" : "text-muted hover:text-ink"}`}>
+                {({ isActive }) => (
+                  <>
+                    {n.label}
+                    {isActive && <span aria-hidden className="absolute inset-x-3 -bottom-0.5 h-0.5 rounded-full bg-egyptian-bright" />}
+                  </>
+                )}
               </NavLink>
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <span className={`hidden rounded-full border px-2.5 py-1 text-xs font-medium sm:inline-flex ${isSupportedChain(chainId) ? "border-mint/40 text-mint" : "border-danger/40 text-danger"}`}
+            <span className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium sm:inline-flex ${isSupportedChain(chainId) ? "border-mint/40 text-mint" : "border-danger/40 text-danger"}`}
               title={isSupportedChain(chainId) ? "Supported network" : "Unsupported network — switch to Sepolia or Local Anvil"}>
+              <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${isSupportedChain(chainId) ? "bg-mint" : "bg-danger"}`} />
               {chainLabel(chainId)} · FHE: {mode === "cleartext" ? "Cleartext (local)" : "Relayer (Sepolia)"}
               {isConnected && !ready ? " — initialising…" : ""}
             </span>
@@ -88,9 +97,47 @@ export default function AppShell() {
       <main key={location.pathname} className="page-enter mx-auto w-full max-w-6xl px-4 py-6 sm:py-8">
         <Outlet />
       </main>
-      <footer className="border-t border-stone-light/15 px-4 py-6">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-xs text-muted">
-          <span>DEEP SIGNAL — a confidential Battleship on Zama FHEVM. Fleets are encrypted in your browser; only verified results ever appear onchain.</span>
+      <footer className="border-t border-stone-light/15 px-4 pb-8 pt-10">
+        <div className="mx-auto grid max-w-6xl gap-8 text-sm sm:grid-cols-3">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <Mark />
+              <span className="font-display text-base font-bold tracking-[0.18em]">DEEP SIGNAL</span>
+            </div>
+            <p className="mt-3 max-w-xs text-muted">
+              The battlefield is public. The fleet is not. A confidential Battleship on Zama FHEVM —
+              fleets encrypted in your browser, only verified results onchain.
+            </p>
+          </div>
+          <nav aria-label="Footer">
+            <p className="font-display text-xs font-bold tracking-[0.18em] text-muted">PLAY</p>
+            <ul className="mt-3 space-y-2">
+              {NAV.map((n) => (
+                <li key={n.to}><Link to={n.to} className="text-muted transition hover:text-egyptian-bright">{n.label}</Link></li>
+              ))}
+            </ul>
+          </nav>
+          <div>
+            <p className="font-display text-xs font-bold tracking-[0.18em] text-muted">CONTRACTS · SEPOLIA</p>
+            <ul className="mt-3 space-y-2 text-muted">
+              <li>
+                Game{" "}
+                {addrs.game && onSepolia ? (
+                  <a href={`https://sepolia.etherscan.io/address/${addrs.game}`} target="_blank" rel="noreferrer" className="font-mono text-xs text-egyptian-bright hover:underline">{addrs.game.slice(0, 10)}…{addrs.game.slice(-6)}</a>
+                ) : <span className="font-mono text-xs">{addrs.game ? `${addrs.game.slice(0, 10)}…` : "not deployed"}</span>}
+              </li>
+              <li>
+                Rewards{" "}
+                {addrs.rewards && onSepolia ? (
+                  <a href={`https://sepolia.etherscan.io/address/${addrs.rewards}`} target="_blank" rel="noreferrer" className="font-mono text-xs text-egyptian-bright hover:underline">{addrs.rewards.slice(0, 10)}…{addrs.rewards.slice(-6)}</a>
+                ) : <span className="font-mono text-xs">{addrs.rewards ? `${addrs.rewards.slice(0, 10)}…` : "not deployed"}</span>}
+              </li>
+              <li><a href="https://github.com/fawazdevx/deep-signal" target="_blank" rel="noreferrer" className="transition hover:text-egyptian-bright">GitHub repository</a></li>
+            </ul>
+          </div>
+        </div>
+        <div className="mx-auto mt-8 flex max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-stone-light/10 pt-5 text-xs text-muted">
+          <span>Built for the Zama Developer Program — Confidential Gaming.</span>
           <span>Rewards on Sepolia are testnet tokens, not real money.</span>
         </div>
       </footer>
