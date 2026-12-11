@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useAccount, useChainId } from "wagmi";
+import { useAccount, useChainId, useWalletClient } from "wagmi";
 import { Button, DeploymentBanner, EmptyState, LoadingNote, PageHeader, Panel, Stat, TxStatus } from "../components/ui";
 import { useGameActions } from "../hooks/useGameActions";
 import { usePlayerStats, useRewards } from "../hooks/useStats";
@@ -18,14 +18,11 @@ export default function Rewards() {
   const { sdk } = useFhe();
   const addrs = addressesFor(chainId);
   const [showBalance, setShowBalance] = useState(false);
-
-  // Confidential cUSDT balance, decrypted for the owner only (react-sdk hook).
-  // The hook needs a configured ZamaSDK; it no-ops until the SDK is ready.
-  const balanceQuery = useConfidentialBalance({
-    address: (addrs.token ?? "0x0000000000000000000000000000000000000000") as Address,
-    account: address,
-  });
-  const balance = showBalance && sdk ? balanceQuery.data : undefined;
+  // ZamaProvider only mounts once a wallet client exists (main.tsx
+  // ZamaRoot). useConfidentialBalance throws without it, so the hook
+  // lives in a child component rendered only when the provider is up —
+  // a disconnected visitor must see this page, not a crash screen.
+  const { data: walletClient } = useWalletClient();
 
   const xp = stats ? Number(stats.xp) : 0;
   const level = levelForXp(xp);
@@ -97,7 +94,11 @@ export default function Rewards() {
             </p>
             {showBalance ? (
               <p className="text-lg" role="status">
-                {balanceQuery.isLoading ? "Decrypting your balance…" : balanceQuery.isError ? "Could not decrypt — the vault or token may not be funded yet, or decryption needs your wallet signature." : balance !== undefined ? `${String(balance)} base units` : "Balance unavailable."}
+                {walletClient && sdk ? (
+                  <ConfidentialBalanceValue token={addrs.token} account={address} />
+                ) : (
+                  "Connect your wallet to decrypt your balance."
+                )}
               </p>
             ) : (
               <p className="text-lg text-muted">•••••• (hidden until you ask)</p>
@@ -123,4 +124,15 @@ export default function Rewards() {
       </Panel>
     </div>
   );
+}
+
+/** Confidential cUSDT balance, decrypted for the owner only. Rendered
+ *  only when a wallet client exists, because the react-sdk hook throws
+ *  when ZamaProvider is not mounted (disconnected visitor). */
+function ConfidentialBalanceValue({ token, account }: { token: Address; account?: Address }) {
+  const balanceQuery = useConfidentialBalance({ address: token, account });
+  if (balanceQuery.isLoading) return <>Decrypting your balance…</>;
+  if (balanceQuery.isError) return <>Could not decrypt — the vault or token may not be funded yet, or decryption needs your wallet signature.</>;
+  if (balanceQuery.data !== undefined) return <>{String(balanceQuery.data)} base units</>;
+  return <>Balance unavailable.</>;
 }

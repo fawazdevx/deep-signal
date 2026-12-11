@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useAccount, useChainId } from "wagmi";
@@ -27,6 +27,12 @@ export default function AppShell() {
   const showDev = import.meta.env.DEV;
   const addrs = addressesFor(chainId);
   const onSepolia = chainId === SEPOLIA_CHAIN_ID;
+
+  // SPA navigation keeps the old scroll position; every route should
+  // start at the top like a fresh page.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
 
   return (
     <div className="min-h-screen bg-abyss text-ink">
