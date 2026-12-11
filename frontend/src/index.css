@@ -202,17 +202,17 @@ body {
 }
 .missile-body {
   position: absolute;
-  left: -5px; top: -15px;
-  width: 10px; height: 26px;
+  left: -7px; top: -20px;
+  width: 14px; height: 38px;
   background: linear-gradient(180deg, var(--color-scarlet-bright), var(--color-scarlet) 60%, #7a0e00);
   clip-path: polygon(50% 0, 100% 32%, 100% 100%, 0 100%, 0 32%);
-  filter: drop-shadow(0 0 8px rgba(255, 36, 0, 0.8));
+  filter: drop-shadow(0 0 12px rgba(255, 36, 0, 0.95));
 }
 .missile-flame {
   position: absolute;
   left: 50%; top: 100%;
-  width: 8px; height: 14px;
-  margin-left: -4px;
+  width: 10px; height: 18px;
+  margin-left: -5px;
   background: linear-gradient(180deg, #fff7d6, var(--color-scarlet-bright) 55%, transparent);
   clip-path: polygon(50% 100%, 0 0, 100% 0);
   animation: missile-flame-flicker 0.12s ease-in-out infinite alternate;
@@ -223,19 +223,19 @@ body {
 }
 .missile-smoke {
   position: absolute;
-  left: -7px; top: 12px;
-  width: 14px; height: 74px;
+  left: -9px; top: 16px;
+  width: 18px; height: 96px;
   background: linear-gradient(180deg, rgba(138, 165, 184, 0.55), rgba(138, 165, 184, 0));
   filter: blur(3px);
   border-radius: 9999px;
 }
 .missile-impact {
   position: absolute;
-  left: -17px; top: -17px;
-  width: 34px; height: 34px;
+  left: -26px; top: -26px;
+  width: 52px; height: 52px;
   border-radius: 9999px;
   background: radial-gradient(circle, #ffffff 0%, var(--color-scarlet-bright) 45%, rgba(255, 36, 0, 0) 72%);
-  animation: missile-impact 0.5s ease-out 0.9s both;
+  animation: missile-impact 0.5s ease-out 1.3s both;
 }
 /* Cross-frame missile: flies across the shared battlefield frame, from
  * the attacker's own board to the target cell. Positioned by JS-measured
@@ -246,6 +246,21 @@ body {
   width: 0; height: 0;
   z-index: 30;
   pointer-events: none;
+}
+.cross-missile-body {
+  position: absolute;
+  width: 0; height: 0;
+}
+/* Smoke-trail puffs: each follows the missile's arc with a delay (set in
+ * Battle.tsx), expanding and fading — a dotted trail across the frame. */
+.missile-puff {
+  position: absolute;
+  left: -9px; top: -9px;
+  width: 18px; height: 18px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(138, 165, 184, 0.65) 0%, rgba(138, 165, 184, 0) 72%);
+  filter: blur(2px);
+  opacity: 0;
 }
 @keyframes missile-impact {
   0% { transform: scale(0.2); opacity: 0.95; }

@@ -169,26 +169,53 @@ function CrossMissile({ path, onDone }: { path: MissilePath; onDone: () => void 
     }
     const dx = path.x1 - path.x0;
     const dy = path.y1 - path.y0;
-    const anim = el.animate(
-      [
-        { transform: "translate(-50%, -50%) rotate(-32deg)", opacity: 0, offset: 0 },
-        { transform: `translate(calc(-50% + ${dx * 0.5}px), calc(-50% + ${dy * 0.5 - 110}px)) rotate(-12deg)`, opacity: 1, offset: 0.55 },
-        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(6deg)`, opacity: 1, offset: 0.88 },
-        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(6deg)`, opacity: 0, offset: 1 },
-      ],
-      { duration: 1100, easing: "cubic-bezier(0.35, 0.1, 0.3, 1)", fill: "forwards" },
-    );
-    anim.onfinish = onDone;
-    return () => anim.cancel();
+    const peak = 140;
+    const FLIGHT_MS = 1600;
+    const flightFrames: Keyframe[] = [
+      { transform: "translate(-50%, -50%) rotate(-32deg)", opacity: 0, offset: 0 },
+      { transform: `translate(calc(-50% + ${dx * 0.5}px), calc(-50% + ${dy * 0.5 - peak}px)) rotate(-12deg)`, opacity: 1, offset: 0.55 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(6deg)`, opacity: 1, offset: 0.88 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(6deg)`, opacity: 0, offset: 1 },
+    ];
+    const anims: Animation[] = [];
+    const body = el.querySelector(".cross-missile-body");
+    if (body) {
+      anims.push(body.animate(flightFrames, { duration: FLIGHT_MS, easing: "cubic-bezier(0.35, 0.1, 0.3, 1)", fill: "forwards" }));
+    }
+    // Smoke trail: puffs follow the same arc, delayed so they lag behind
+    // the missile, expanding and fading as they go — a visible trail
+    // across the frame instead of a single streak.
+    el.querySelectorAll(".missile-puff").forEach((puff, i) => {
+      anims.push(
+        puff.animate(
+          [
+            { transform: "translate(-50%, -50%) scale(0.5)", opacity: 0.55, offset: 0 },
+            { transform: `translate(calc(-50% + ${dx * 0.5}px), calc(-50% + ${dy * 0.5 - peak}px)) scale(1.1)`, opacity: 0.4, offset: 0.55 },
+            { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.9)`, opacity: 0, offset: 1 },
+          ],
+          { duration: FLIGHT_MS, delay: i * 120, easing: "cubic-bezier(0.35, 0.1, 0.3, 1)", fill: "forwards" },
+        ),
+      );
+    });
+    const done = window.setTimeout(onDone, FLIGHT_MS + 800);
+    return () => {
+      window.clearTimeout(done);
+      anims.forEach((a) => a.cancel());
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
   return (
     <div ref={ref} aria-hidden className="cross-missile" style={{ left: path.x0, top: path.y0 }}>
-      <span className="missile-smoke" />
-      <span className="missile-body">
-        <span className="missile-flame" />
+      {Array.from({ length: 7 }, (_, i) => (
+        <span key={i} className="missile-puff" />
+      ))}
+      <span className="cross-missile-body">
+        <span className="missile-smoke" />
+        <span className="missile-body">
+          <span className="missile-flame" />
+        </span>
+        <span className="missile-impact" />
       </span>
-      <span className="missile-impact" />
     </div>
   );
 }
@@ -606,13 +633,16 @@ export default function Battle() {
         </div>
       )}
 
-      {/* Battlefield — one shared frame for both waters, so the missile is
-          seen travelling from your side to the enemy side. Enemy waters
-          first in DOM (mobile order), own waters first on desktop. */}
+      {/* Battlefield — ONE shared frame for both waters, so the missile is
+          seen travelling from your side to the enemy side. The frame is a
+          single surface (Egyptian tint on your side, scarlet tint on the
+          enemy side); the boards sit directly on it with no inner panel
+          borders, so it reads as one battlefield, not two cards. Enemy
+          waters first in DOM (mobile order), own waters first on desktop. */}
       {match.started && (
-        <div ref={frameRef} className="battle-frame relative rounded-2xl border border-stone-light/35 bg-panel/50 p-3 sm:p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-semibold tracking-wide">Battlefield</span>
+        <div ref={frameRef} className="battle-frame relative overflow-hidden rounded-2xl border-2 border-stone-light/40 bg-gradient-to-b from-egyptian/15 via-panel/60 to-scarlet/10 p-3 sm:p-5 lg:bg-gradient-to-r lg:from-egyptian/15 lg:via-panel/60 lg:to-scarlet/10">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <span className="font-display text-base font-bold tracking-[0.18em]">BATTLEFIELD</span>
             <span className="flex items-center gap-2" role="group" aria-label="Board view">
               <span className="text-xs text-muted">Board view</span>
               {(["3d", "2d"] as const).map((m) => (
@@ -636,8 +666,12 @@ export default function Battle() {
             </span>
           </div>
           {missilePath && <CrossMissile path={missilePath} onDone={() => setMissilePath(null)} />}
-          <div className="grid items-start gap-4 lg:grid-cols-2">
-          <Panel tourId="battle-enemy" title="Enemy waters" subtitle="Only verified hits and misses are shown. Unattacked cells reveal nothing." className="order-1 lg:order-2">
+          <div className="grid items-start gap-6 lg:grid-cols-2">
+          <section data-tour="battle-enemy" aria-label="Enemy waters" className="order-1 lg:order-2">
+            <header className="mb-3">
+              <h2 className="font-display text-lg font-semibold tracking-wide text-scarlet-bright">Enemy waters</h2>
+              <p className="mt-0.5 text-sm text-muted">Only verified hits and misses are shown. Unattacked cells reveal nothing.</p>
+            </header>
             <Board
               boardId="enemy"
               cells={enemyCells}
@@ -697,9 +731,13 @@ export default function Battle() {
                 Attack on {coordLabel(data.pendingAttack.coord)} is being verified — the result appears here only once the reveal transaction confirms.
               </p>
             )}
-          </Panel>
+          </section>
 
-          <Panel title="Your waters" subtitle={myFleet ? "Your ships, decrypted for you only — never shown from the chain in plaintext." : "Your fleet positions are encrypted onchain. They are decrypted for you on load, or shown here if you deployed from this tab."} className="order-2 lg:order-1">
+          <section aria-label="Your waters" className="order-2 lg:order-1">
+            <header className="mb-3">
+              <h2 className="font-display text-lg font-semibold tracking-wide text-egyptian-light">Your waters</h2>
+              <p className="mt-0.5 text-sm text-muted">{myFleet ? "Your ships, decrypted for you only — never shown from the chain in plaintext." : "Your fleet positions are encrypted onchain. They are decrypted for you on load, or shown here if you deployed from this tab."}</p>
+            </header>
             <Board boardId="own" cells={ownCells} ariaLabel="Your fleet board" mode={boardMode} />
             <div className="mt-3 flex gap-4 text-xs text-muted">
               <span><span className="text-egyptian-light">◆</span> Your ship</span>
@@ -708,7 +746,7 @@ export default function Battle() {
             </div>
             {!myFleet && !fleetRestoring && <p className="mt-3 text-xs text-muted">Tip: if you deployed from another tab, your ships are not shown here — the contract only stores encrypted handles, and this app never guesses positions.</p>}
             {fleetRestoring && <p className="mt-3 text-xs text-muted" role="status">Decrypting your fleet…</p>}
-          </Panel>
+          </section>
           </div>
         </div>
       )}
