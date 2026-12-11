@@ -182,6 +182,10 @@ export function useMatch(matchId: bigint | null): MatchData {
     refetch: () => {
       void matchQuery.refetch();
       void pendingQuery.refetch();
+      void attackPendingQuery.refetch();
+      void starterHandleQuery.refetch();
+      void fvp0.refetch();
+      void fvp1.refetch();
     },
   };
 }

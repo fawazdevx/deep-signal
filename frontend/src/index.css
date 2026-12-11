@@ -351,6 +351,98 @@ body {
   background: rgba(255, 36, 0, 0.25) !important;
   animation: firing-pulse 1.2s ease-out infinite;
 }
+/* Smouldering impact site: smoke rises off the fired cell while the
+ * confidential result verifies, so the wait has a visible heartbeat. */
+.firing-smoke {
+  position: absolute;
+  left: 50%; bottom: 6px;
+  width: 16px; height: 16px;
+  margin-left: -8px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(138, 165, 184, 0.7) 0%, rgba(138, 165, 184, 0) 72%);
+  filter: blur(2px);
+  pointer-events: none;
+  animation: firing-smoke-rise 1.8s ease-out infinite;
+}
+.firing-smoke-2 { animation-delay: 0.9s; }
+@keyframes firing-smoke-rise {
+  0% { transform: translateY(0) scale(0.5); opacity: 0.75; }
+  100% { transform: translateY(-30px) scale(1.5); opacity: 0; }
+}
+
+/* Lock-on reticle: corner brackets close in on the target cell while the
+ * attack transaction is being signed, then hold with a pulse. */
+.lock-on {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: lock-on-close 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+@keyframes lock-on-close {
+  0% { transform: scale(1.7); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.lock-on-corner {
+  position: absolute;
+  width: 12px; height: 12px;
+  border-color: var(--color-scarlet-bright);
+  border-style: solid;
+  border-width: 0;
+  filter: drop-shadow(0 0 4px rgba(255, 36, 0, 0.8));
+}
+.lock-on-tl { top: 3px; left: 3px; border-top-width: 2px; border-left-width: 2px; }
+.lock-on-tr { top: 3px; right: 3px; border-top-width: 2px; border-right-width: 2px; }
+.lock-on-bl { bottom: 3px; left: 3px; border-bottom-width: 2px; border-left-width: 2px; }
+.lock-on-br { bottom: 3px; right: 3px; border-bottom-width: 2px; border-right-width: 2px; }
+.lock-on-dot {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 6px; height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 9999px;
+  background: var(--color-scarlet-bright);
+  box-shadow: 0 0 8px rgba(255, 36, 0, 0.9);
+  animation: firing-pulse 0.9s ease-out infinite;
+}
+
+/* Sonar sweep across the enemy board while a verification runs. */
+.board-sweep {
+  position: absolute;
+  top: 0; bottom: 0;
+  left: 0;
+  width: 18%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(90, 134, 255, 0.22), rgba(90, 134, 255, 0.4), transparent);
+  animation: board-sweep 2.6s linear infinite;
+}
+@keyframes board-sweep {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(620%); }
+}
+
+/* Launch flash at the missile's origin, first beat of the flight. */
+.launch-flash {
+  position: absolute;
+  left: -30px; top: -30px;
+  width: 60px; height: 60px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #ffffff 0%, var(--color-egyptian-light) 40%, rgba(90, 134, 255, 0) 72%);
+  animation: launch-flash 0.5s ease-out both;
+}
+@keyframes launch-flash {
+  0% { transform: scale(0.3); opacity: 0.95; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+
+/* Page transition: each route fades/rises in (AppShell keys main by path). */
+.page-enter {
+  animation: page-enter 0.35s ease-out both;
+}
+@keyframes page-enter {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
 .explosion-cell {
   border-color: var(--color-scarlet-bright) !important;
 }
@@ -424,7 +516,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .sonar-sweep, .ping-ring { animation: none; }
-  .missile-flight, .cross-missile, .missile-impact, .missile-flame, .explosion-fireball, .explosion-ring, .explosion-debris, .explosion-plume, .board-shake, .firing-cell, .sonar-ping-cell { animation: none; }
+  .missile-flight, .cross-missile, .missile-impact, .missile-flame, .explosion-fireball, .explosion-ring, .explosion-debris, .explosion-plume, .board-shake, .firing-cell, .sonar-ping-cell, .firing-smoke, .lock-on, .lock-on-dot, .board-sweep, .launch-flash, .page-enter { animation: none; }
   /* Reduced motion: no flight or explosion — the static verdict banner
    * in Battle.tsx is the only result feedback. */
   .missile-flight, .explosion-burst { display: none; }

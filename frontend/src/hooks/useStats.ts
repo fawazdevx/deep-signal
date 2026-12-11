@@ -118,7 +118,7 @@ export function useAttackHistory(matchId: bigint | null) {
         .finally(() => { if (!cancelled) setLoading(false); });
     };
     fetchLogs();
-    const t = window.setInterval(fetchLogs, 4000);
+    const t = window.setInterval(fetchLogs, 2000);
     return () => { cancelled = true; window.clearInterval(t); };
   }, [game, publicClient, matchId, chainId]);
   return { events, loading };

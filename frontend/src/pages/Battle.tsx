@@ -206,6 +206,7 @@ function CrossMissile({ path, onDone }: { path: MissilePath; onDone: () => void 
   }, [path]);
   return (
     <div ref={ref} aria-hidden className="cross-missile" style={{ left: path.x0, top: path.y0 }}>
+      <span className="launch-flash" />
       {Array.from({ length: 7 }, (_, i) => (
         <span key={i} className="missile-puff" />
       ))}
@@ -268,6 +269,10 @@ export default function Battle() {
   // Shared battlefield frame + cross-frame missile flight path.
   const frameRef = useRef<HTMLDivElement | null>(null);
   const [missilePath, setMissilePath] = useState<MissilePath | null>(null);
+  // Lock-on: coord being targeted while the attack tx is signed (reticle on
+  // the enemy cell). Frame shake: brief jolt when the missile impacts.
+  const [targetingCoord, setTargetingCoord] = useState<number | null>(null);
+  const [frameShake, setFrameShake] = useState(false);
   const prevAttackPendingRef = useRef(false);
   const actionsRef = useRef(actions);
   actionsRef.current = actions;
@@ -327,6 +332,30 @@ export default function Battle() {
     const t = window.setInterval(() => setElapsedSec(Math.floor((Date.now() - firedAt) / 1000)), 1000);
     return () => window.clearInterval(t);
   }, [firedCoord, firedAt]);
+
+  // Fast lane while a shot verifies: the baseline match poll is 4s, which
+  // adds up to 4s before the relayer decrypt even starts and up to 4s
+  // before the turn flips after the reveal. While our shot is in flight,
+  // refetch every 1.5s. The relayer itself is the long pole — this only
+  // removes our own dead time around it.
+  const firedRevealed = firedCoord !== null && attacks.some(
+    (a) => a.coord === firedCoord && address && a.attacker.toLowerCase() === address.toLowerCase(),
+  );
+  useEffect(() => {
+    if (firedCoord === null || firedRevealed) return;
+    const t = window.setInterval(() => data.refetch(), 1500);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firedCoord, firedRevealed]);
+
+  // Impact jolt: shake the whole battlefield frame as the missile lands
+  // (~1.35s into the 1.6s flight), before the long verification wait.
+  useEffect(() => {
+    if (!missilePath) return;
+    const on = window.setTimeout(() => setFrameShake(true), 1350);
+    const off = window.setTimeout(() => setFrameShake(false), 1850);
+    return () => { window.clearTimeout(on); window.clearTimeout(off); };
+  }, [missilePath]);
 
   // Reset the stuck "computing" phase once the attack result is known:
   // either the verified attack lands in history, or the pending flag
@@ -434,7 +463,11 @@ export default function Battle() {
     const coord = selected;
     setConfirming(false);
     setSelected(null);
+    // Lock-on reticle on the target cell while the wallet popup is open —
+    // the signing wait becomes part of the firing sequence, not dead time.
+    setTargetingCoord(coord);
     const hash = await actions.attack(matchId, coord);
+    setTargetingCoord(null);
     if (!hash) return;
     // Missile flies only once the shot is actually submitted. Before this
     // fix it started on the confirm click, while the wallet popup was
@@ -444,6 +477,9 @@ export default function Battle() {
     // Cross-frame flight: from the centre of your own board to the target
     // cell on the enemy board, measured live from the DOM.
     setMissilePath(measureMissilePath(frameRef.current, coord));
+    // Notice the pending state fast so the relayer decrypt starts as soon
+    // as the attack tx mines, instead of up to one 4s poll later.
+    data.refetch();
   };
 
   const doSonar = async (row: number) => {
@@ -640,7 +676,7 @@ export default function Battle() {
           borders, so it reads as one battlefield, not two cards. Enemy
           waters first in DOM (mobile order), own waters first on desktop. */}
       {match.started && (
-        <div ref={frameRef} className="battle-frame relative overflow-hidden rounded-2xl border-2 border-stone-light/40 bg-gradient-to-b from-egyptian/15 via-panel/60 to-scarlet/10 p-3 sm:p-5 lg:bg-gradient-to-r lg:from-egyptian/15 lg:via-panel/60 lg:to-scarlet/10">
+        <div ref={frameRef} className={`battle-frame relative overflow-hidden rounded-2xl border-2 border-stone-light/40 bg-gradient-to-b from-egyptian/15 via-panel/60 to-scarlet/10 p-3 sm:p-5 lg:bg-gradient-to-r lg:from-egyptian/15 lg:via-panel/60 lg:to-scarlet/10 ${frameShake ? "board-shake" : ""}`}>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <span className="font-display text-base font-bold tracking-[0.18em]">BATTLEFIELD</span>
             <span className="flex items-center gap-2" role="group" aria-label="Board view">
@@ -681,6 +717,8 @@ export default function Battle() {
               ariaLabel="Enemy waters board"
               disabledReason={attackDisabledReason ?? undefined}
               firingCoord={firedCoord}
+              lockOnCoord={targetingCoord}
+              sweeping={data.attackPending}
               explosion={explosion}
               pingRow={sonarPingRow}
               mode={boardMode}

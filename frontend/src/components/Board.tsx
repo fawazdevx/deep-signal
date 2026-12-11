@@ -9,7 +9,7 @@ export type CellState = "empty" | "ship" | "hit" | "miss" | "selected" | "disabl
 
 export function Board({
   cells, onSelect, selected, interactive, ariaLabel, disabledReason,
-  firingCoord, explosion, pingRow, mode = "3d", boardId,
+  firingCoord, explosion, pingRow, mode = "3d", boardId, lockOnCoord, sweeping,
 }: {
   cells: Record<number, CellState>;
   onSelect?: (coord: number) => void;
@@ -33,6 +33,12 @@ export function Board({
   /** "own" | "enemy": identifies this board for the cross-frame missile,
    *  which measures the target cell's position from the DOM. */
   boardId?: "own" | "enemy";
+  /** Coord being targeted right now (confirm clicked, wallet popup open):
+   *  a lock-on reticle closes in on the cell while the shot is signed. */
+  lockOnCoord?: number | null;
+  /** A verification is running: a sonar sweep crosses the board so the
+   *  wait reads as scanning, not stuck. */
+  sweeping?: boolean;
 }) {
   const is3d = mode === "3d";
   return (
@@ -48,8 +54,11 @@ export function Board({
             <span key={c} aria-hidden className="flex h-6 items-end justify-center text-[11px] font-medium text-muted">{c}</span>
           ))}
           {Array.from({ length: 5 }, (_, row) => (
-            <BoardRow key={row} row={row} cells={cells} onSelect={onSelect} selected={selected} interactive={interactive} firingCoord={firingCoord} explosion={explosion} pingRow={pingRow} mode={mode} />
+            <BoardRow key={row} row={row} cells={cells} onSelect={onSelect} selected={selected} interactive={interactive} firingCoord={firingCoord} explosion={explosion} pingRow={pingRow} mode={mode} lockOnCoord={lockOnCoord} />
           ))}
+          {sweeping && !explosion ? (
+            <div aria-hidden className="board-sweep" />
+          ) : null}
           {explosion ? (
             <div aria-hidden className="missile-overlay">
               <ExplosionBurst key={`boom-${explosion.coord}`} coord={explosion.coord} hit={explosion.hit} />
@@ -98,9 +107,10 @@ function ExplosionBurst({ coord, hit }: { coord: number; hit: boolean }) {
   );
 }
 
-function BoardRow({ row, cells, onSelect, selected, interactive, firingCoord, explosion, pingRow, mode }: {
+function BoardRow({ row, cells, onSelect, selected, interactive, firingCoord, explosion, pingRow, mode, lockOnCoord }: {
   row: number; cells: Record<number, CellState>; onSelect?: (c: number) => void; selected?: number | null; interactive?: boolean;
   firingCoord?: number | null; explosion?: { coord: number; hit: boolean } | null; pingRow?: number | null; mode?: "2d" | "3d";
+  lockOnCoord?: number | null;
 }) {
   const is3d = mode === "3d";
   return (
@@ -111,6 +121,7 @@ function BoardRow({ row, cells, onSelect, selected, interactive, firingCoord, ex
         const state = selected === coord ? "selected" : (cells[coord] ?? "empty");
         const clickable = Boolean(interactive) && state !== "hit" && state !== "miss";
         const firing = firingCoord === coord;
+        const lockingOn = lockOnCoord === coord;
         const exploding = explosion?.coord === coord;
         const pinging = pingRow === row;
         return (
@@ -132,7 +143,22 @@ function BoardRow({ row, cells, onSelect, selected, interactive, firingCoord, ex
                   ? <span aria-hidden className="ship-piece">◆</span>
                   : ""}
             {firing && !exploding && (
-              <span aria-hidden className="pointer-events-none absolute inset-0 firing-glow" />
+              <>
+                <span aria-hidden className="pointer-events-none absolute inset-0 firing-glow" />
+                {/* Smouldering impact site while the result verifies: smoke
+                    keeps rising off the cell until the verdict lands. */}
+                <span aria-hidden className="firing-smoke" />
+                <span aria-hidden className="firing-smoke firing-smoke-2" />
+              </>
+            )}
+            {lockingOn && !firing && (
+              <span aria-hidden className="lock-on">
+                <span className="lock-on-corner lock-on-tl" />
+                <span className="lock-on-corner lock-on-tr" />
+                <span className="lock-on-corner lock-on-bl" />
+                <span className="lock-on-corner lock-on-br" />
+                <span className="lock-on-dot" />
+              </span>
             )}
           </button>
         );

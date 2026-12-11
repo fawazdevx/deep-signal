@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useAccount, useChainId } from "wagmi";
 import { chainLabel, isSupportedChain } from "../lib/network";
@@ -17,6 +17,7 @@ const NAV = [
 ];
 
 export default function AppShell() {
+  const location = useLocation();
   const chainId = useChainId();
   const { isConnected } = useAccount();
   const { mode, ready } = useFhe();
@@ -84,7 +85,7 @@ export default function AppShell() {
           </nav>
         )}
       </header>
-      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:py-8">
+      <main key={location.pathname} className="page-enter mx-auto w-full max-w-6xl px-4 py-6 sm:py-8">
         <Outlet />
       </main>
       <footer className="border-t border-stone-light/15 px-4 py-6">
