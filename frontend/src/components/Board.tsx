@@ -122,7 +122,7 @@ function BoardRow({ row, cells, onSelect, selected, interactive, firingCoord, ex
             aria-label={`${coordLabel(coord)}${state === "ship" ? ", your ship" : state === "hit" ? ", verified hit" : state === "miss" ? ", verified miss" : ""}${firing ? ", missile inbound" : ""}${exploding ? (explosion?.hit ? ", ship destroyed" : ", miss, no ship there") : ""}`}
             disabled={!clickable}
             onClick={() => onSelect?.(coord)}
-            className={`relative flex ${is3d ? "h-12 sm:h-14" : "h-11 sm:h-12"} items-center justify-center overflow-hidden rounded-md border text-xs font-semibold transition ${cellClass(state, clickable)} ${firing ? "firing-cell" : ""} ${exploding ? "explosion-cell" : ""} ${pinging ? "sonar-ping-cell" : ""} ${is3d ? "board-cell-3d" : ""}`}
+            className={`relative flex ${is3d ? "h-14 sm:h-16" : "h-12 sm:h-14"} items-center justify-center overflow-hidden rounded-md border text-xs font-semibold transition ${cellClass(state, clickable)} ${firing ? "firing-cell" : ""} ${exploding ? "explosion-cell" : ""} ${pinging ? "sonar-ping-cell" : ""} ${is3d ? "board-cell-3d" : ""}`}
           >
             {state === "hit"
               ? <span aria-hidden className="hit-crater">✕</span>

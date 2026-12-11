@@ -80,6 +80,14 @@ function AttackProgress({
           </li>
         ))}
       </ol>
+      {/* Honest long wait: the "usually 30–60s" note goes stale fast on a
+          slow relayer day, and a stuck-looking timer with no words reads as
+          broken. After 60s say so, and reassure: the shot is onchain. */}
+      {elapsedSec >= 60 && !revealed && (
+        <p className="mt-3 text-xs text-muted">
+          Taking longer than usual — the Sepolia relayer is slow right now. Your shot is onchain and safe; the result will appear here once the reveal confirms. You can also press “Verify now” in the banner above.
+        </p>
+      )}
     </div>
   );
 }
@@ -506,13 +514,14 @@ export default function Battle() {
             {data.pendingKind === "attack" ? "Attack pending verification…" : data.pendingKind === "starter" ? "Starter draw pending…" : "Fleet validation pending…"}
           </strong>{" "}
           The relayer is publicly decrypting the confidential result. Nothing is final until the verification transaction confirms.
-          {finalizer.phase === "error" && (
-            <span className="ml-2">
-              <span className="text-danger">{finalizer.message}</span>{" "}
-              <button type="button" className="font-semibold text-egyptian-bright underline" onClick={() => void finalizer.finalizePending()}>Verify now</button>
-            </span>
-          )}
           {finalizer.phase === "verifying" && <span className="ml-2 text-muted">{finalizer.message}</span>}
+          {/* Verify now is always available while a verification is pending,
+              not only after an error: the Sepolia relayer can stall, and the
+              player should always be able to nudge it. */}
+          <span className="ml-2">
+            {finalizer.phase === "error" && <span className="text-danger">{finalizer.message}</span>}{" "}
+            <button type="button" className="font-semibold text-egyptian-bright underline" onClick={() => void finalizer.finalizePending()}>Verify now</button>
+          </span>
           <label className="ml-3 inline-flex items-center gap-1 text-xs text-muted">
             <input type="checkbox" checked={finalizer.autoFinalize} onChange={(e) => finalizer.setAutoFinalize(e.target.checked)} /> auto-verify
           </label>
@@ -601,7 +610,7 @@ export default function Battle() {
           seen travelling from your side to the enemy side. Enemy waters
           first in DOM (mobile order), own waters first on desktop. */}
       {match.started && (
-        <div ref={frameRef} className="battle-frame relative rounded-2xl border border-stone-light/20 bg-panel/40 p-3 sm:p-4">
+        <div ref={frameRef} className="battle-frame relative rounded-2xl border border-stone-light/35 bg-panel/50 p-3 sm:p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-semibold tracking-wide">Battlefield</span>
             <span className="flex items-center gap-2" role="group" aria-label="Board view">
@@ -627,7 +636,7 @@ export default function Battle() {
             </span>
           </div>
           {missilePath && <CrossMissile path={missilePath} onDone={() => setMissilePath(null)} />}
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid items-start gap-4 lg:grid-cols-2">
           <Panel tourId="battle-enemy" title="Enemy waters" subtitle="Only verified hits and misses are shown. Unattacked cells reveal nothing." className="order-1 lg:order-2">
             <Board
               boardId="enemy"

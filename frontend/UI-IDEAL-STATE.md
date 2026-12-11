@@ -127,6 +127,10 @@ overflow, 0 broken images) — the defects are structural, not palette.
 | ISC-12 | Preview artifact updated to the new structure and inspected: all screens, desktop + mobile, 0 console errors, 0 broken assets, 0px overflow | `artifact.inspect` result |
 | ISC-13 | Palette preserved (Egyptian `#1034A6` / stone `#59788E` / scarlet `#FF2400`, bright `#5A86FF` / `#FF5A3C`); no legacy `--cyan`/`--violet` aliases in the preview; scarlet only for hits/danger | Grep preview source + inspection |
 | ISC-14 | Independent acceptance: a fresh agent (not the builder) opens the preview as Fawaz would and compares it to the principal's words — verdict pass/fail with captures, or `[DEFERRED-VERIFY]` with the exact gap named | Acceptance agent report |
+| ISC-15 | Battlefield frame: both boards sit inside one visibly bordered frame with a "Battlefield" header and the 2D/3D toggle; a fired missile is seen crossing from the attacker's own board to the enemy target cell | Real-browser check by the principal (no Interceptor in VM) |
+| ISC-16 | Boards fill their panels: no large dead space below the boards, cells large enough to read and tap (≥48px on mobile), panels hug their content instead of stretching to equal height | Real-browser check by the principal |
+| ISC-17 | Long verify is honest: after 60s elapsed the attack progress says it is taking longer than usual and the shot is safe; a "Verify now" retry is always available while a verification is pending; the verified result appears without a page reload | Code read (history polls every 4s) + real-browser check |
+| ISC-18 | Turn state is unmistakable: the command bar (turn + round progress + hits) sits above the battlefield on desktop and mobile | Real-browser check by the principal |
 
 ## Acceptance round 1 (2026-12-10) — verdict: FAIL, fixes applied in source
 
