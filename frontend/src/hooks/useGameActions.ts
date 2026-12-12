@@ -31,6 +31,13 @@ const TOKEN_OPERATOR_ABI = [
     inputs: [{ name: "account", type: "address" }],
     outputs: [{ name: "", type: "bytes32" }],
   },
+  {
+    name: "decimals",
+    type: "function",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ name: "", type: "uint8" }],
+  },
 ] as const;
 
 // Re-exported for backwards compatibility: previously friendlyError lived here.
@@ -325,6 +332,73 @@ export function useGameActions() {
     [game, run, writeContractAsync],
   );
 
+  /// @dev Sponsor-fund the rewards vault (owner flow, docs/p2e-rewards.md):
+  ///      short-lived operator approval for the vault, then fundFromSponsor
+  ///      with the amount encrypted for the token, input-proof user = vault.
+  ///      Balance is decrypted and checked first: an underfunded ERC-7984
+  ///      transfer caps to 0 without reverting, so never submit blind.
+  const fundVault = useCallback(
+    async (wholeAmount: number): Promise<string | null> => {
+      if (!rewards || !token || !sdk || !address || !publicClient) {
+        setError("Connect your wallet and wait for the FHE SDK to initialise.");
+        setPhase("error");
+        return null;
+      }
+      if (!Number.isInteger(wholeAmount) || wholeAmount <= 0) {
+        setError("Enter a whole cUSDT amount above zero.");
+        setPhase("error");
+        return null;
+      }
+      setError(null);
+      try {
+        const decimals = (await publicClient.readContract({
+          address: token,
+          abi: TOKEN_OPERATOR_ABI,
+          functionName: "decimals",
+        })) as number;
+        const amount = BigInt(wholeAmount) * 10n ** BigInt(decimals);
+        const handle = await publicClient.readContract({
+          address: token,
+          abi: TOKEN_OPERATOR_ABI,
+          functionName: "confidentialBalanceOf",
+          args: [address],
+        });
+        const balance = BigInt(await userDecryptUint(sdk, handle as string, token));
+        if (balance < amount) {
+          setError(`Your decrypted cUSDT balance is below ${wholeAmount} cUSDT — wrap more first.`);
+          setPhase("error");
+          return null;
+        }
+        setPhase("wallet");
+        const until = Math.floor(Date.now() / 1000) + 3600; // 1 hour, never indefinite
+        const approveHash = await writeContractAsync({
+          address: token,
+          abi: TOKEN_OPERATOR_ABI,
+          functionName: "setOperator",
+          args: [rewards, until],
+        });
+        await publicClient.waitForTransactionReceipt({ hash: approveHash });
+        setPhase("encrypting");
+        const encrypted = await encryptUint64(sdk, token, rewards, amount);
+        setPhase("submitting");
+        const hash = await writeContractAsync({
+          address: rewards,
+          abi: REWARDS_ABI,
+          functionName: "fundFromSponsor",
+          args: [encrypted.handle as `0x${string}`, encrypted.inputProof],
+        });
+        await publicClient.waitForTransactionReceipt({ hash });
+        setPhase("confirmed");
+        return hash;
+      } catch (e) {
+        setPhase("error");
+        setError(friendlyError(e));
+        return null;
+      }
+    },
+    [rewards, token, sdk, address, publicClient, writeContractAsync],
+  );
+
   return {
     phase,
     error,
@@ -340,6 +414,7 @@ export function useGameActions() {
     attack,
     useSonar,
     claimMilestone,
+    fundVault,
     approveGameOperator,
     createStakedMatch,
     joinStakedMatch,

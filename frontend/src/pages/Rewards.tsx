@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { useAccount, useChainId, useWalletClient } from "wagmi";
+import { useAccount, useChainId, useReadContract, useWalletClient } from "wagmi";
 import { Button, DeploymentBanner, EmptyState, LoadingNote, PageHeader, Panel, Stat, TxStatus } from "../components/ui";
 import { useGameActions } from "../hooks/useGameActions";
 import { usePlayerStats, useRewards } from "../hooks/useStats";
 import { useFhe } from "../encryption/FheContext";
 import { useConfidentialBalance } from "@zama-fhe/react-sdk";
 import { addressesFor } from "../lib/network";
+import { REWARDS_ABI } from "../contracts/generated";
 import { MILESTONES, levelForXp } from "../types/game";
 import type { Address } from "../types/game";
 
@@ -18,6 +19,17 @@ export default function Rewards() {
   const { sdk } = useFhe();
   const addrs = addressesFor(chainId);
   const [showBalance, setShowBalance] = useState(false);
+  const [fundAmount, setFundAmount] = useState("50");
+  // Sponsor funding panel renders only for the vault owner wallet.
+  const ownerQuery = useReadContract({
+    address: addrs.rewards ?? undefined,
+    abi: REWARDS_ABI,
+    functionName: "owner",
+    query: { enabled: Boolean(addrs.rewards && address) },
+  });
+  const isVaultOwner =
+    Boolean(address && ownerQuery.data) &&
+    (ownerQuery.data as string).toLowerCase() === (address as string).toLowerCase();
   // ZamaProvider only mounts once a wallet client exists (main.tsx
   // ZamaRoot). useConfidentialBalance throws without it, so the hook
   // lives in a child component rendered only when the provider is up —
@@ -112,6 +124,31 @@ export default function Rewards() {
           <EmptyState title="No cUSDT token configured" body="The Sepolia cUSDTMock address is recorded in deployments/sepolia.json. On a local chain it appears after the deploy script runs." />
         )}
       </Panel>
+
+      {isVaultOwner && (
+        <Panel title="Fund the rewards vault (owner only)" subtitle="Two wallet confirmations: a 1-hour operator approval for the vault, then the encrypted funding transfer. Your decrypted balance is checked first.">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="text-sm text-muted">
+              Amount (whole cUSDT)
+              <input
+                className="mt-1 block w-32 rounded-lg border border-stone-light/20 bg-deep px-3 py-2 text-text"
+                inputMode="numeric"
+                value={fundAmount}
+                onChange={(e) => setFundAmount(e.target.value.replace(/[^0-9]/g, ""))}
+              />
+            </label>
+            <Button
+              variant="secondary"
+              disabled={!sdk || !fundAmount}
+              onClick={() => void actions.fundVault(Number(fundAmount))}
+            >
+              Fund vault
+            </Button>
+          </div>
+          <p className="mt-2 text-xs text-muted">Fund generously: a claim against an underfunded vault can record Paid while moving 0 tokens. Verify the first claim actually moves tokens.</p>
+          <div className="mt-3"><TxStatus phase={actions.phase} error={actions.error} /></div>
+        </Panel>
+      )}
 
       <Panel title="How claims work" subtitle="No real money, ever — Sepolia is a test network.">
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted">

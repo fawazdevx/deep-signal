@@ -7,11 +7,14 @@ Ethereum Sepolia, built with Zama FHEVM. Every ship position, every attack
 result, and every reward balance stays encrypted on-chain — visible only to
 the players who are allowed to see it. The board is public; the fleet is not.
 
-- **Status:** contracts landed (`src/`, commit `3e1416a`) — `forge
-  test` passes **49/49** (34 game + 12 rewards + 3 FHECounter smoke).
-  **Sepolia deployment has not happened yet** — the contract addresses in
-  [`deployments/sepolia.json`](deployments/sepolia.json) are all `null`
-  until Fawaz deploys from his PC.
+- **Play it:** https://deep-signal-ten.vercel.app (Sepolia testnet)
+- **Status:** deployed on Sepolia and both contracts verified on
+  Etherscan — `DeepSignalGame`
+  [`0x870757eEA236Fe0cD45c7013d97E09AEbFc800A4`](https://sepolia.etherscan.io/address/0x870757eEA236Fe0cD45c7013d97E09AEbFc800A4),
+  `DeepSignalRewards`
+  [`0x24507972Eaa0e9e14d2e35F909B284588054aCB6`](https://sepolia.etherscan.io/address/0x24507972Eaa0e9e14d2e35F909B284588054aCB6).
+  `forge test` passes **68/68**. Full manifest:
+  [`docs/contract-addresses.md`](docs/contract-addresses.md).
 - **Toolchain:** Foundry 1.10.1 (`forge` / `cast` / `anvil`), solc 0.8.27,
   Cancun, Zama FHEVM 0.11.1.
 - **Frontend:** React + TypeScript + Vite + Tailwind (separate builder,
@@ -101,8 +104,8 @@ flowchart LR
 > (`src/DeepSignalGame.sol`, `src/DeepSignalRewards.sol`,
 > `script/Deploy.s.sol`). Function signatures, events, and constants in
 > these docs are copied from the real `out/` ABI — see
-> [`docs/contracts.md`](docs/contracts.md). Sepolia addresses are still
-> TBD because deployment has not happened.
+> [`docs/contracts.md`](docs/contracts.md). Sepolia addresses are in
+> [`docs/contract-addresses.md`](docs/contract-addresses.md) (v2, verified).
 
 ## Quickstart — local development
 
@@ -215,7 +218,7 @@ Verified cUSDTMock addresses (Sepolia, chain id 11155111, verified against
 | [`docs/local-development.md`](docs/local-development.md) | Anvil + mock stack |
 | [`docs/testing.md`](docs/testing.md) | Test strategy |
 | [`docs/sepolia-deployment.md`](docs/sepolia-deployment.md) | Deploy runbook |
-| [`docs/contract-addresses.md`](docs/contract-addresses.md) | Address manifest (empty) |
+| [`docs/contract-addresses.md`](docs/contract-addresses.md) | Sepolia address manifest (v2, verified) |
 | [`docs/frontend-deployment.md`](docs/frontend-deployment.md) | Vercel notes |
 | [`docs/known-limitations.md`](docs/known-limitations.md) | Limitations |
 | [`docs/future-development.md`](docs/future-development.md) | Roadmap |
@@ -229,4 +232,4 @@ Verified cUSDTMock addresses (Sepolia, chain id 11155111, verified against
 
 ## License
 
-TBD.
+MIT — see [`LICENSE`](LICENSE).
