@@ -3,9 +3,9 @@
 > **The battlefield is public. The fleet is not.**
 
 DEEP SIGNAL is a confidential two-player naval Battleship-style game on
-Ethereum Sepolia, built with Zama FHEVM. Every ship position, every attack
-result, and every reward balance stays encrypted on-chain — visible only to
-the players who are allowed to see it. The board is public; the fleet is not.
+Ethereum Sepolia, built with Zama FHEVM. Ship positions and reward balances
+stay encrypted on-chain; attacks are resolved on ciphertext and only the
+hit/miss outcome is publicly decrypted. The board is public; the fleet is not.
 
 - **Play it:** https://deep-signal-ten.vercel.app (Sepolia testnet)
 - **Status:** deployed on Sepolia and both contracts verified on
