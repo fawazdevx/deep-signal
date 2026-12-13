@@ -19,31 +19,19 @@ plaintext ship coordinates visible in a transaction.
 
 **Point:** Public chain + hidden-information game = broken game.
 
-## 0:25–0:55 — Deployment
+## 0:25–0:55 — Proof it is real (contracts already deployed — do NOT redeploy)
 
-**Show:** Terminal — `./scripts/check.sh` passing, then the deploy
-command (recorded from Fawaz's PC; do not fake a deploy):
-
-```bash
-forge script script/Deploy.s.sol \
-  --rpc-url $SEPOLIA_RPC_URL \
-  --account deployer \
-  --broadcast \
-  --verify
-```
-
-Then Etherscan Sepolia showing the verified game contract.
+**Show:** Terminal `./scripts/check.sh` passing 68/68 (pre-recorded,
+sped up 2x), then Etherscan Sepolia: DeepSignalGame
+0x870757eEA236Fe0cD45c7013d97E09AEbFc800A4 and DeepSignalRewards
+0x24507972Eaa0e9e14d2e35F909B284588054aCB6, both "Contract Source Code
+Verified". Zoom the verified badge.
 
 **Say:**
 
-> "DEEP SIGNAL deploys with Foundry. One script, keystore-based signing,
-> verified on Etherscan. The game contract, the reward vault — and the
-> rewards are paid in cUSDT, a confidential token, so winnings stay
-> private too."
-
-**Note:** This segment can only be recorded after a real deploy. Until
-then, show the local `forge build` / `forge test` pass instead and say
-so.
+> "This is live on Sepolia today. Both contracts verified on Etherscan,
+> 68 Foundry tests passing, and the rewards are paid in cUSDT — a
+> confidential ERC-7984 token, so winnings stay private too." 
 
 ## 0:55–1:35 — The battle
 
@@ -106,23 +94,44 @@ the repo README.
 > decides who can decrypt, and the rewards are confidential tokens.
 > The battlefield is public. The fleet is not."
 
-## Screen-recording sequence (checklist)
+## How to record it (practical setup)
 
-1. [ ] Terminal: `forge build` + `forge test` passing (local).
-2. [ ] Terminal: deploy command + Etherscan verification (Sepolia,
-      after real deploy).
-3. [ ] Frontend: two-player match, encrypted placement.
-4. [ ] Frontend: attack → pending → hit/miss (public result).
-5. [ ] Frontend: SONAR PULSE, scanner-only count.
-6. [ ] Frontend: match end, XP, milestone claim, cUSDT received.
-7. [ ] Architecture diagram / README close.
+**Format that wins:** real person on camera (required — AI video/voice
+is disqualified). Face cam small in a corner the whole video, screen
+full-frame. Hook in the first 3 seconds: open on a missile hit +
+"SHIP DESTROYED", then rewind to the problem. Judges decide fast.
 
-## Recording notes
+**Tools:** OBS Studio (free) — scene 1: display capture + webcam corner;
+record 1080p30, mic test first, quiet room, face a window for light.
+Record each segment as a separate take; edit in CapCut/Premiere/DaVinci.
+Add burned-in captions (many judges watch muted).
 
-- Record at 1080p, two browser windows side by side for the battle
-  segment.
-- Expect decryption latency on Sepolia (async Gateway/KMS) — leave
-  the pending state visible; it is part of the story, not a flaw to
-  edit out.
-- Do not show private keys, keystore passwords, or `.env` contents on
-  screen.
+**Pre-stage everything (do not record setup live):**
+1. Vault funded (~50 cUSDT) and one claim already verified to move tokens.
+2. Filming wallet at 100+ XP with milestone 1 unclaimed, so the claim
+   segment is one click. (4 ranked wins; forfeit wins count 25 XP.)
+3. A live match already started: fleets deployed + validated, starter
+   chosen, enemy fleet positions known to you (you placed both), one
+   ship already hit. On camera you fire the killing shots.
+4. Two browser profiles side by side (wallet A left, wallet B right),
+   both on the hosted site, hard-refreshed, tour dismissed.
+5. Tabs pre-opened: Etherscan game, Etherscan rewards, terminal with
+   check.sh output ready, README.
+6. Notifications off, .env/keys/passwords nowhere on screen, wallet
+   popups rehearsed so signatures look smooth.
+
+**Editing the waits:** relayer public-decrypt takes 30-60s+ on Sepolia.
+Show ONE pending state honestly (~4s, "the relayer is decrypting —
+only the outcome, never the fleet"), then cut to the result. Never
+fake a result; cutting dead time is standard demo practice.
+
+**Segment checklist:**
+1. [ ] 0:00 Hook: missile hit + tagline, face on camera.
+2. [ ] 0:05 Problem: plaintext board on a public chain.
+3. [ ] 0:25 Proof: check.sh 68/68 (2x speed) + Etherscan verified x2.
+4. [ ] 0:55 Battle: encrypted placement recap, attack, pending, hit.
+5. [ ] 1:35 SONAR: count in scanner window only, opponent sees usage.
+6. [ ] 2:00 Rewards: XP, milestone, claim, decrypt balance (+1 cUSDT).
+7. [ ] 2:30 Why Zama + close: live URL on screen, tagline.
+8. [ ] Export 1080p, captions burned in, upload unlisted/public,
+       test the link logged-out, total runtime <= 3:00.
