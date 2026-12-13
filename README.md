@@ -7,7 +7,7 @@ Ethereum Sepolia, built with Zama FHEVM. Ship positions and reward balances
 stay encrypted on-chain; attacks are resolved on ciphertext and only the
 hit/miss outcome is publicly decrypted. The board is public; the fleet is not.
 
-- **Play it:** https://deep-signal-ten.vercel.app (Sepolia testnet)
+- **Play it:** https://deepsignals.vercel.app (Sepolia testnet)
 - **Status:** deployed on Sepolia and both contracts verified on
   Etherscan — `DeepSignalGame`
   [`0x870757eEA236Fe0cD45c7013d97E09AEbFc800A4`](https://sepolia.etherscan.io/address/0x870757eEA236Fe0cD45c7013d97E09AEbFc800A4),

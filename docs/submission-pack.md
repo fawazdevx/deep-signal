@@ -10,7 +10,7 @@ not considered), X thread/article introducing the project.
 
 ## Links to paste into the form
 
-- Live demo: https://deep-signal-ten.vercel.app
+- Live demo: https://deepsignals.vercel.app
 - Repo: https://github.com/fawazdevx/deep-signal  <!-- MUST be public, or judges cannot open it -->
 - Game (Sepolia, verified): https://sepolia.etherscan.io/address/0x870757eEA236Fe0cD45c7013d97E09AEbFc800A4
 - Rewards vault (Sepolia, verified): https://sepolia.etherscan.io/address/0x24507972Eaa0e9e14d2e35F909B284588054aCB6
@@ -61,7 +61,7 @@ milestone claims paid in ERC-7984 cUSDT. Your balance is yours to decrypt —
 nobody else's to read.
 
 6/ Live on Sepolia, contracts verified, 68 tests passing.
-Play: https://deep-signal-ten.vercel.app
+Play: https://deepsignals.vercel.app
 Code: https://github.com/fawazdevx/deep-signal
 Built for the Zama Developer Program Season 5 — Confidential Gaming.
 @zama #ZamaDeveloperProgram
