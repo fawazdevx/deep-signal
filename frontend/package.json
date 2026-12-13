@@ -10,8 +10,8 @@
     "lint": "tsc --noEmit",
     "preview": "vite preview",
     "gen:abi": "node scripts/generate-abi.mjs",
-    "prebuild": "node scripts/generate-abi.mjs",
-    "predev": "node scripts/generate-abi.mjs"
+    "prebuild": "node scripts/decode-og.mjs && node scripts/generate-abi.mjs",
+    "predev": "node scripts/decode-og.mjs && node scripts/generate-abi.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.1",

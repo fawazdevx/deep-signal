@@ -28,3 +28,6 @@ dependencies/@fhevm-solidity-*
 dependencies/@openzeppelin-contracts-*
 dependencies/@openzeppelin-contracts-upgradeable-*
 dependencies/forge-std-*
+
+# Generated from frontend/scripts/og.png.b64 by decode-og.mjs
+frontend/public/og.png
