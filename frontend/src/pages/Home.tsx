@@ -155,9 +155,18 @@ export default function Home() {
               {BRONZE_ENTRY_WHOLE} cUSDT entry each · winner takes {BRONZE_WINNER_WHOLE} · platform {BRONZE_PLATFORM_WHOLE}.
               Rating under {BRONZE_MAX_RATING} to enter. A draw refunds both entries in full.
             </p>
-            <Button variant="secondary" className="mt-4" onClick={() => navigate("/lobby")}>
-              {STAKED_TIERS_ENABLED ? "Create Bronze match" : "Open the lobby"}
-            </Button>
+            {STAKED_TIERS_ENABLED ? (
+              <Button variant="secondary" className="mt-4" onClick={() => navigate("/lobby")}>
+                Create Bronze match
+              </Button>
+            ) : (
+              <>
+                <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted">In live testing — opening soon</p>
+                <Button variant="secondary" className="mt-3" onClick={() => navigate("/lobby")}>
+                  Open the lobby
+                </Button>
+              </>
+            )}
           </div>
           <div className="rounded-xl bg-deep p-4 opacity-70">
             <p className="font-display font-bold tracking-wide text-stone-light">SILVER</p>
