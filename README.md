@@ -223,12 +223,10 @@ Verified cUSDTMock addresses (Sepolia, chain id 11155111, verified against
 | [`docs/known-limitations.md`](docs/known-limitations.md) | Limitations |
 | [`docs/future-development.md`](docs/future-development.md) | Roadmap |
 | [`docs/foundry-fhevm.md`](docs/foundry-fhevm.md) | How the Foundry/FHEVM fit was resolved |
-| [`docs/demo-script.md`](docs/demo-script.md) | 3-minute demo script |
 
 ## Demo
 
-3-minute walkthrough script: [`docs/demo-script.md`](docs/demo-script.md)
-(problem → deployment → battle → sonar → P2E → why Zama).
+Live game: https://deepsignals.vercel.app
 
 ## License
 

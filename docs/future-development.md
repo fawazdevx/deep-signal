@@ -10,7 +10,7 @@ roughly ordered by value.
       everything the contracts determine; Sepolia addresses and gas
       still wait on the real deploy.
 - [ ] Manual Sepolia walkthrough recorded end to end (see
-      [demo-script.md](demo-script.md)).
+      the demo video).
 - [ ] Gas optimisation pass on the game contract once real Sepolia
       costs are known.
 - [ ] Timeout rules for stalled matches (manual `forfeitMatch`

@@ -70,4 +70,3 @@ turns, outcomes — is public. The fleet is not.
 - System design: [architecture.md](architecture.md)
 - Deploying: [sepolia-deployment.md](sepolia-deployment.md)
 - Limitations: [known-limitations.md](known-limitations.md)
-- Demo: [demo-script.md](demo-script.md)
