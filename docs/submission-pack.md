@@ -19,51 +19,40 @@ not considered), X thread/article introducing the project.
 - Project name field: DEEP SIGNAL (caps, not deep-signal)
 - Leaderboard field: Yes, with my GitHub and X profile
 
-## Project description (form-ready)
+## Project description (form-ready, 140 characters max — 134 used)
 
-DEEP SIGNAL is a confidential two-player naval strategy game that could not
-exist on a transparent chain. On a public blockchain, Battleship is broken:
-ship placements are public transactions, so your opponent reads your board
-before the first shot. In DEEP SIGNAL, fleets are submitted as Zama FHEVM
-encrypted inputs and never exist in plaintext on-chain. Attacks are resolved
-homomorphically over the encrypted fleet; only the hit/miss outcome is
-publicly decrypted and verified on-chain. SONAR PULSE scans an enemy row and
-returns the ship count decrypted for the scanner alone — the opponent knows
-you looked, never what you saw. The starting player is chosen by on-chain
-encrypted randomness. Ranked play earns SIGNAL XP toward milestone claims
-paid in ERC-7984 cUSDT from a sponsor-funded vault, so winnings stay as
-private as the fleet. The battlefield is public. The fleet is not.
+Naval warfare only possible with FHE: encrypted fleets, homomorphic attacks, private sonar, ERC-7984 rewards. The fleet is not public.
 <!-- Bronze staked tier is built but flagged off on the hosted site until the
-two-wallet live test passes; only add a Bronze sentence here after that proof
-and the STAKED_TIERS_ENABLED flip. -->
+two-wallet live test passes; do not claim it live in the video/X post/form
+before that proof and the STAKED_TIERS_ENABLED flip. -->
 
-## X thread draft (edit in your voice before posting)
+## X thread (final, stop-slop rewrite 2026-12-14; attach video to post 1)
 
-1/ Battleship on a public blockchain is broken — your ship placements are
-public transactions, so your opponent reads your board before the first shot.
-I built DEEP SIGNAL to fix that. The battlefield is public. The fleet is not.
-[video / screenshot]
+1/ Battleship on a public chain does not work. You place your ships in a
+transaction, your opponent reads the transaction, game over before the first
+shot. I built DEEP SIGNAL so the placements stay hidden. The battlefield is
+public. The fleet is not.
 
-2/ Fleets go on-chain as @zama FHEVM encrypted inputs. They never exist in
-plaintext. Attacks are computed on ciphertext; only hit/miss is publicly
-decrypted and verified on-chain.
+2/ You submit your fleet as @zama FHEVM encrypted inputs. The contract stores
+ciphertext. When you fire, it checks your shot against the encrypted fleet
+and decrypts one thing: hit or miss, with a proof the contract verifies.
 
-3/ SONAR PULSE: scan an enemy row, get the ship count — decrypted for you
-alone. Your opponent knows you looked. They never learn what you saw. That
-selective disclosure is impossible on a transparent chain.
+3/ SONAR PULSE lets you scan an enemy row. You learn how many ships sit in
+that row. Your opponent sees that you scanned and learns nothing else. A
+transparent chain gives you no way to split information like that.
 
-4/ Fairness: the starting player is picked by on-chain encrypted randomness,
-and every result is verified with decryption proofs before the game state
-moves. No trusted server anywhere.
+4/ Encrypted randomness picks who shoots first. The contract verifies a
+decryption proof before it records any result, so neither player can fake a
+hit. I run no server. The chain settles every dispute.
 
-5/ Rewards are confidential too: ranked matches earn SIGNAL XP toward
-milestone claims paid in ERC-7984 cUSDT. Your balance is yours to decrypt —
-nobody else's to read.
+5/ Ranked wins earn SIGNAL XP. Hit a milestone and you claim ERC-7984 cUSDT
+from a sponsor vault. You can decrypt your own balance. Nobody else can read
+it.
 
-6/ Live on Sepolia, contracts verified, 68 tests passing.
+6/ It runs on Sepolia with verified contracts and 68 passing tests.
 Play: https://deepsignals.vercel.app
 Code: https://github.com/fawazdevx/deep-signal
-Built for the Zama Developer Program Season 5 — Confidential Gaming.
+Built for Zama Developer Program Season 5, Confidential Gaming.
 @zama #ZamaDeveloperProgram
 
 ## Feedback on the Zama Protocol (form field, optional — paste-ready)
@@ -90,7 +79,7 @@ clearer wrapper edge-case documentation would help game developers a lot.
 - [ ] Filming wallet at 100+ XP with milestone 1 unclaimed before recording
       the claim segment (25 XP per ranked win/forfeit-win; same-opponent
       cooldown withholds XP inside 24h unless changed)
-- [ ] Repo made public BEFORE the X thread posts (post 6 links the code; still 404 logged-out when checked 2026-12-13 evening); README top shows live demo + verified addresses
+- [x] Repo made public BEFORE the X thread posts (done 2026-12-13 evening, verified logged-out 200); README top shows live demo + verified addresses
 - [ ] Video recorded (real person, 3:00, docs/demo-script.md), uploaded, link works logged-out
 - [ ] X thread published with @zama tag + #ZamaDeveloperProgram, link works logged-out
 - [ ] Form submitted at forms.zama.org before Dec 14 23:59 AOE; screenshot the confirmation
